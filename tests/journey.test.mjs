@@ -2,11 +2,34 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {freshHabitat,habitatAction,loadHabitat,PATCHES,DAM} from '../playtest/habitat-rules.mjs';
 import {LODGE,waterLevel} from '../playtest/explore-rules.mjs';
-import {familyOutlook,familyActivity,journeyStatus,journeyHint} from '../playtest/journey-rules.mjs';
+import {familyOutlook,familyActivity,journeyStatus,journeyHint,journeyFeedback} from '../playtest/journey-rules.mjs';
 const at=(s,p)=>({...s,x:p.x,z:p===LODGE?4.4:p.z});
 const act=(s,id)=>{const r=habitatAction(s,id);assert.notEqual(r.state,s,`${id}: ${r.message}`);return r.state;};
 function deliver(s,p,action='browse',destination=LODGE){s=act(at(s,p),action);s=act(at(s,destination),destination===DAM?'deposit':'store');if(s.cargo)s=act(at(s,LODGE),'store');return s;}
 function rest(s,n){for(let i=0;i<n;i++)s=act(at(s,LODGE),'rest');return s;}
+
+test('a first fed night behind a swimmable way home is recognized once, in any weather',()=>{
+ let s=freshHabitat({flexible:true});s=act(at(s,LODGE),'entrance');s=deliver(s,PATCHES[0]);
+ assert.equal(s.journey.firstNight,null,'bringing food home is not yet a night');
+ let before=s;s=rest(s,1);
+ assert.equal(s.day,2);assert.equal(s.journey.firstNight,2);assert.equal(s.journey.completedDay,null,'a normal-flow night is not the low-water outcome');
+ assert.match(journeyFeedback(before,s,'rest'),/swam home and ate well/);
+ assert.ok(loadHabitat(JSON.stringify(s)));
+ before=s;s=rest(s,1);assert.equal(s.journey.firstNight,2,'the first night is recorded once');assert.equal(journeyFeedback(before,s,'rest'),null,'later nights repeat no announcement');
+});
+test('a shallow or hungry night is no first win, and older saves without the record gain nothing',()=>{
+ let s=rest(freshHabitat({flexible:true}),1);assert.equal(s.journey.firstNight,null,'the way home is too shallow to swim');
+ const older=structuredClone(s);delete older.journey.firstNight;const loaded=loadHabitat(JSON.stringify(older));
+ assert.ok(loaded,'saves from before this record still load');assert.equal(loaded.journey.firstNight,null);assert.equal(loaded.journey.firstNight??null,null);
+ const forged=structuredClone(loaded);forged.journey.firstNight=999;assert.equal(loadHabitat(JSON.stringify(forged)),null);
+ let hungry={...freshHabitat({flexible:true}),food:0,entrance:1};hungry=act(at(hungry,LODGE),'rest');assert.equal(hungry.journey.firstNight,null,'a hungry night is not a win');
+});
+test('low-water completion on the first swimmable fed night is announced once, as the larger outcome',()=>{
+ let s=freshHabitat({flexible:true});s=rest(s,3);s=act(at(s,LODGE),'entrance');s=deliver(s,PATCHES[1]);s=deliver(s,PATCHES[1]);assert.equal(s.day,4);assert.equal(s.food,4);assert.equal(s.journey.firstNight,null);
+ const before=s;s=rest(s,1);
+ assert.equal(s.journey.completedDay,5);assert.equal(s.journey.firstNight,null,'the low-water outcome replaces the smaller first-night card');
+ assert.match(journeyFeedback(before,s,'rest'),/low-water night fed/);assert.doesNotMatch(journeyFeedback(before,s,'rest'),/swam home and ate well/);
+});
 
 test('opening purpose adds no free stock, forced work sequence or compulsory dam',()=>{
  const s=freshHabitat({flexible:true}),before=JSON.stringify(s);

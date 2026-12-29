@@ -225,7 +225,7 @@ export function createExploreScene(container){
    colors.needsUpdate=true;if(changed){positions.needsUpdate=true;bank.geometry.computeVertexNormals();bank.geometry.computeBoundingSphere();}
   }
  }
- const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion=window.matchMedia('(prefers-reduced-motion: reduce)');let reduced=motion.matches;motion.addEventListener?.('change',event=>reduced=event.matches);
  function clear(group){while(group.children.length){const child=group.children.pop();child.traverse(o=>{o.geometry?.dispose();for(const record of occluders)if(record.materials.delete(o.material))o.material.dispose();});child.parent=null;}}
  function inventory(s){
   const signature=JSON.stringify([s.groveStock,s.stored,s.dropped,s.loose,s.damWood,s.food,s.mud,s.damMud]);if(signature===lastInventory)return;lastInventory=signature;

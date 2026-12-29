@@ -4,14 +4,17 @@ import {familyOutlook,familyActivity,journeyStatus,journeyHint,journeyFeedback} 
 import {damWorkSites,nextDamWork} from './dam-work.mjs';
 import {createDamPlanner} from './dam-planner.mjs?v=survey-2';
 import {CRESTS} from './dam-placement.mjs';
-import {createExploreScene} from './explore-scene.mjs?v=lodge-access-1';
+import {createExploreScene} from './explore-scene.mjs?v=hud-1';
 import {BOUNDS,LODGE,CHANNELS,movementMode,groundHeight,waterDepth} from './explore-rules.mjs';
-import {freshHabitat,freshDamLab,habitatMove,habitatOptions,primaryHabitatAction,habitatAction,loadHabitat,PATCHES,DAM,localPlace,homeStatus,channelStatus,weather,DAY_WORK} from './habitat-rules.mjs';
+import {freshHabitat,freshDamLab,habitatMove,habitatOptions,primaryHabitatAction,habitatAction,restoreHabitat,PATCHES,DAM,localPlace,homeStatus,channelStatus,weather,DAY_WORK} from './habitat-rules.mjs';
 
 const el=id=>document.getElementById(id),lab=new URLSearchParams(location.search).get('mode')==='dam-lab',saveKey=lab?'beaverbrook-dam-lab-v1':'beaverbrook-creekside-habitat-v2';
 const newRun=()=>lab?freshDamLab({construction:true}):freshHabitat({flexible:true,construction:true});
-let state,storage=true;
-try{state=loadHabitat(localStorage.getItem(saveKey))||newRun();}catch{state=newRun();storage=false;}
+let state,storage=true,holdSave=false,restoreNote=null;
+try{
+ const raw=localStorage.getItem(saveKey),restored=restoreHabitat(raw,newRun);state=restored.state;
+ if(restored.status==='rejected'){holdSave=true;restoreNote='Your saved creek could not be loaded. '+restored.reason+' A copy is kept on this device. Choose Start fresh to begin a new creek.';try{localStorage.setItem(saveKey+'-rejected',raw);}catch{}}
+}catch{state=newRun();storage=false;}
 state=enableConstruction(state);state.flexible=true;state.placedDam??=null;
 let messageExpires=Infinity;
 let selectedWork=null,workSites=[],markerButtons=new Map();
@@ -42,10 +45,10 @@ const keys=new Set(),scene=createExploreScene(el('view'));
 el('renderer').textContent=scene.mode;
 const planner=createDamPlanner({getState:()=>state,setState:next=>{const justPlaced=!state.placedDam&&next.placedDam;state=next;if(justPlaced)selectedWork=nextDamWork(state)?.id||null;mapDirty=true;persist();updateHud();},notify:message,onToggle:value=>{planning=value;stopInput();for(const child of el('play').children)if(!['dam-planner','menu'].includes(child.id))child.inert=value;if(!value)el('view').focus();}});
 el('dam-button').onclick=()=>{if(!paused){toggleMap(false);planner.toggle();}};
-function persist(){try{localStorage.setItem(saveKey,JSON.stringify(state));storage=true;}catch{storage=false;}}
+function persist(){if(holdSave)return;try{localStorage.setItem(saveKey,JSON.stringify(state));storage=true;}catch{storage=false;}el('save-state').textContent=storage?'':'Progress is not saving in this browser.';}
 function stopInput(){keys.clear();stick={x:0,y:0};stickPointer=null;lookPointer=null;lookDirection=0;el('stick-knob').style.transform='';}
-function message(text,{persistent=false}={}){el('hint-panel').hidden=false;el('message').hidden=false;el('message').textContent=text+(storage?'':' Saving is unavailable in this browser.');messageExpires=!persistent&&!lab&&state.journey.broughtHome?performance.now()+12000:Infinity;}
-function setPause(value){if(value&&planning)planner.toggle(false);paused=value;stopInput();for(const child of el('play').children)if(child.id!=='menu')child.inert=paused;el('menu').hidden=!paused;el('menu-title').textContent=lab?'Placement lab':journeyStatus(state).title;el('resume').textContent='Return to the creek';if(!paused)el('view').focus();else el('resume').focus();persist();}
+function message(text,{persistent=false}={}){el('hint-panel').hidden=false;el('message').hidden=false;el('message').textContent=text;messageExpires=!persistent&&!lab&&state.journey.broughtHome?performance.now()+22000:Infinity;}
+function setPause(value){if(value&&planning)planner.toggle(false);paused=value;stopInput();for(const child of el('play').children)if(child.id!=='menu')child.inert=paused;el('menu').hidden=!paused;el('menu-title').textContent=lab?'Placement lab':journeyStatus(state).title;el('resume').textContent='Return to the creek';if(!paused)el('view').focus();else (el('resume').disabled?el('restart'):el('resume')).focus();persist();}
 function toggleMap(value=!mapOpen){mapOpen=value;stopInput();el('map-panel').hidden=!value;el('map-button').setAttribute('aria-expanded',value);if(value)drawMap();else el('view').focus();}
 function recenter(){yaw=-state.yaw;}
 function faceWork(kind){const target=nextDamWork(state,kind);if(!target)return;selectedWork=target.id;yaw=Math.atan2(state.x-target.x,state.z-target.z);message(target.name+': '+target.detail);updateHud();}
@@ -87,7 +90,7 @@ function drawMap(){
 let actionSignature='',lodgeSignature='';
 function updateHud(){
  const mode=movementMode(state.x,state.z,state),home=homeStatus(state),place=localPlace(state),family=familyOutlook(state),chapter=journeyStatus(state);
- el('chapter-title').textContent=chapter.title;el('chapter-goal').textContent=chapter.goal;el('forecast').textContent=chapter.forecast;el('family-state').textContent=family.text+' '+home.foodNights+(home.foodNights===1?' supper stored.':' suppers stored.');el('family-state').dataset.mood=family.mood;
+ el('chapter-title').textContent=chapter.title;el('goal-line').textContent=chapter.goal;el('chapter-goal').textContent=chapter.goal;el('forecast').textContent=chapter.forecast;el('family-state').textContent=family.text+' '+home.foodNights+(home.foodNights===1?' supper stored.':' suppers stored.');el('family-state').dataset.mood=family.mood;
  el('family-activity').textContent=familyActivity(state);
  const sectionKey=JSON.stringify([state.entrance,state.day,state.dam,state.placedDam,state.channels]);if(sectionKey!==lodgeSignature){lodgeSignature=sectionKey;const section=lodgeSection(state);el('lodge-section').innerHTML=section.svg;el('lodge-access').textContent=section.text;}
  el('energy').value=DAY_WORK-state.effort;el('energy').setAttribute('aria-valuetext',(DAY_WORK-state.effort)+' of '+DAY_WORK+' energy remaining');
@@ -130,18 +133,21 @@ function updateHud(){
  const reason=options.filter(a=>!a.enabled&&a.reason).map(a=>a.reason);el('place-detail').textContent=detail+(reason.length?' '+[...new Set(reason)].join(' '):'');
  if(mapOpen&&mapDirty)drawMap();
 }
+function celebrate(title,detail){el('chapter-moment').hidden=false;el('moment-title').textContent=title;el('moment-detail').textContent=detail;}
 function interact(action){
  if(paused||mapOpen||planning)return;
  if(action==='interact')action=primaryHabitatAction(state)?.id;
  const before=state,result=habitatAction(state,action);state=result.state;message(journeyFeedback(before,state,action)||result.message);
- if(!lab&&!before.journey.completedDay&&state.journey.completedDay){el('chapter-moment').hidden=false;el('moment-detail').textContent='The family spent a fed night at low water, with food left for tomorrow. Your changes made this home work. Keep the creek as it is, improve a hauling route, or explore for another crossing.';}mapDirty=true;persist();updateHud();
+ if(!lab&&!before.journey.completedDay&&state.journey.completedDay)celebrate('A home through low water','The family spent a low-water night fed, with food left. Your changes made this home work. Keep this creek, improve a hauling route, or explore for another crossing.');
+ else if(!lab&&!before.journey.firstNight&&state.journey.firstNight)celebrate('A good first night','The family swam home and ate well. Food is left for tomorrow. Low water is still coming. Keep bringing food, or make the way home deeper.');
+ mapDirty=true;persist();updateHud();
 }
 el('nudge').onclick=()=>message(journeyHint(state),{persistent:true});
 el('hint-close').onclick=()=>{el('hint-panel').hidden=true;el('nudge').focus();};
 el('face-home').onclick=()=>{yaw=Math.atan2(state.x-LODGE.x,state.z-LODGE.z);message('The family lodge is ahead. Approach it to leave supplies or rest.');};
 el('moment-close').onclick=()=>{el('chapter-moment').hidden=true;el('view').focus();};
 el('resume').onclick=()=>setPause(false);
-el('restart').onclick=()=>{state=newRun();el('chapter-moment').hidden=true;selectedWork=null;yaw=0;distance=6.5;toggleMap(false);setPause(false);mapDirty=true;message(lab?'Pick up the timber beside you, or open Plan dam to experiment.':journeyHint(state));updateHud();};
+el('restart').onclick=()=>{holdSave=false;el('resume').disabled=false;el('restore-note').hidden=true;state=newRun();el('chapter-moment').hidden=true;selectedWork=null;yaw=0;distance=6.5;toggleMap(false);setPause(false);mapDirty=true;message(lab?'Pick up the timber beside you, or open Plan dam to experiment.':journeyHint(state));updateHud();};
 el('pause-button').onclick=()=>setPause(!paused);
 el('map-button').onclick=()=>{if(!paused)toggleMap();};el('close-map').onclick=()=>toggleMap(false);
 el('center-button').onclick=recenter;
@@ -223,4 +229,5 @@ function frame(time){
 if(state.cargo)message(state.cargo.mud?'Your sealing mud is still in tow. Deliver it at a framework and pack it, or store it at the lodge.':'Your load is still in tow. Deliver wood at the dam or bring supplies to the lodge.');
 else message(lab?'Pick up the timber beside you, or open Plan dam to experiment.':journeyHint(state));
 if(lab){el('lab-link').href='explore.html';el('lab-link').textContent='Return to the living creek sandbox';el('menu-note').textContent='Placement lab: the terrain is surveyed and 48 wood and 12 sealing mud are in piles beside you. Open Plan dam, choose two bank endpoints and a target crest, then place stakes. Deliver wood and build a framework, then deliver mud and pack it. Deep sections need more material. Compare the completed preview with gaps, notches and different heights.';}
+if(restoreNote){el('restore-note').textContent=restoreNote;el('restore-note').hidden=false;el('resume').disabled=true;}
 setPause(true);updateHud();requestAnimationFrame(frame);

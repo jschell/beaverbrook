@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';
+import * as rules from '../playtest/explore-rules.mjs';
+import * as habitat from '../playtest/habitat-rules.mjs';
+import * as journey from '../playtest/journey-rules.mjs';
+import * as placement from '../playtest/dam-placement.mjs';
+import * as construction from '../playtest/construction-rules.mjs';
+import {lodgeSection} from '../playtest/lodge-section.mjs';
+import {damWorkSites,nextDamWork} from '../playtest/dam-work.mjs';
+
+// Boot the real Creekside entrypoint against a fake document and storage.
+// It verifies restore, persistence and HUD wiring; no rendering or layout is tested.
+const KEY='beaverbrook-creekside-habitat-v2';
+class Element{
+ constructor(id){this.id=id;this.textContent='';this.hidden=false;this.disabled=false;this.open=false;this.dataset={};this.children=[];this.style={setProperty(){}};this.classList={toggle(){},add(){},remove(){}};}
+ append(...xs){this.children.push(...xs);}replaceChildren(...xs){this.children=xs;}
+ setAttribute(){}addEventListener(){}focus(){this.focused=true;}
+ querySelector(){return new Element('child');}querySelectorAll(){return [];}
+ getBoundingClientRect(){return {height:0,top:0,bottom:0,left:0,right:0,width:0};}
+}
+async function boot({saved={},storage=true}={}){
+ const nodes=new Map(),store=new Map(Object.entries(saved)),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
+ const play=get('play');Object.defineProperty(play,'children',{get:()=>[...nodes.values()].filter(n=>n!==play)});
+ for(const id of ['restore-note','chapter-moment','map-panel','dam-planner','work-direction','work-help','face-new','drop','nearby'])get(id).hidden=true;
+ const memory={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,String(value))};
+ const broken={getItem(){throw new Error('blocked');},setItem(){throw new Error('blocked');}};
+ const context=vm.createContext({...rules,...habitat,...journey,...placement,...construction,lodgeSection,damWorkSites,nextDamWork,
+  createExploreScene:()=>({mode:'test',update(){},projectWorkSites:()=>[]}),createDamPlanner:()=>({toggle(){},previewState:null,open:false}),
+  document:{getElementById:get,createElement:()=>new Element('created'),addEventListener(){}},window:{addEventListener(){}},location:{search:''},URLSearchParams,structuredClone,
+  localStorage:storage?memory:broken,matchMedia:()=>({matches:false,addEventListener(){}}),ResizeObserver:class{observe(){}},requestAnimationFrame:()=>0,performance:{now:()=>0}});
+ const source=(await readFile(new URL('../playtest/explore-app.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'');
+ vm.runInContext(source,context);
+ return {get,store};
+}
+const button=(get,label)=>get('local-actions').children.find(b=>b.textContent.startsWith(label));
+function oneLoadFromHome(){
+ let s=habitat.freshHabitat({flexible:true,construction:true});
+ const at=p=>({...s,x:p.x,z:p===rules.LODGE?4.4:p.z}),act=id=>{const result=habitat.habitatAction(s,id);assert.notEqual(result.state,s,result.message);s=result.state;};
+ s=at(rules.LODGE);act('entrance');s=at(habitat.PATCHES[0]);act('browse');s=at(rules.LODGE);
+ return JSON.stringify(s);
+}
+
+test('a rejected save is kept, explained and replaced only by an explicit restart',async()=>{
+ const rejected=JSON.stringify({version:2,day:1}),{get,store}=await boot({saved:{[KEY]:rejected}});
+ assert.equal(store.get(KEY),rejected,'boot never overwrites the save it could not load');
+ assert.equal(store.get(KEY+'-rejected'),rejected,'the unreadable save is copied aside');
+ assert.equal(get('restore-note').hidden,false);assert.match(get('restore-note').textContent,/could not be loaded/);assert.match(get('restore-note').textContent,/Start fresh/);
+ assert.equal(get('resume').disabled,true,'resume is unavailable without a loaded save');assert.equal(get('restart').focused,true);
+ assert.equal(get('menu').hidden,false);
+ get('restart').onclick();
+ assert.ok(habitat.loadHabitat(store.get(KEY)),'restart saves a valid new run');assert.equal(store.get(KEY+'-rejected'),rejected,'the copy survives the restart');
+ assert.equal(get('resume').disabled,false);assert.equal(get('restore-note').hidden,true);assert.equal(get('menu').hidden,true);
+});
+
+test('a missing or valid save starts or resumes normally with the goal visible in the collapsed panel',async()=>{
+ const fresh=await boot();assert.ok(habitat.loadHabitat(fresh.store.get(KEY)));assert.equal(fresh.get('restore-note').hidden,true);assert.equal(fresh.get('resume').disabled,false);
+ assert.equal(fresh.get('goal-line').textContent,journey.journeyStatus(habitat.freshHabitat({flexible:true,construction:true})).goal);
+ const saved=JSON.parse(oneLoadFromHome());saved.day=3;saved.journey.drySeen=false;
+ const resumed=await boot({saved:{[KEY]:JSON.stringify(saved)}});
+ assert.equal(JSON.parse(resumed.store.get(KEY)).day,3,'a valid save is resumed and persisted, not replaced');
+ assert.equal(resumed.get('resume').disabled,false);assert.equal(resumed.get('menu-title').textContent,journey.journeyStatus(saved).title);
+});
+
+test('storing food and resting shows the first-night card once and records it in the save',async()=>{
+ const {get,store}=await boot({saved:{[KEY]:oneLoadFromHome()}});
+ assert.equal(get('chapter-moment').hidden,true);
+ get('resume').onclick();assert.equal(get('menu').hidden,true);
+ assert.ok(button(get,'Store load'),'storing is offered at home');button(get,'Store load').onclick();
+ assert.equal(get('chapter-moment').hidden,true,'delivering food alone is not the first-night win');
+ assert.ok(button(get,'Rest until tomorrow'));button(get,'Rest until tomorrow').onclick();
+ assert.equal(get('chapter-moment').hidden,false);assert.equal(get('moment-title').textContent,'A good first night');assert.match(get('moment-detail').textContent,/swam home/);
+ assert.match(get('message').textContent,/swam home and ate well/);
+ const saved=habitat.loadHabitat(store.get(KEY));assert.equal(saved.day,2);assert.equal(saved.journey.firstNight,2);assert.equal(saved.journey.completedDay,null);
+ assert.equal(get('goal-line').textContent,journey.journeyStatus(saved).goal);
+ get('moment-close').onclick();assert.equal(get('chapter-moment').hidden,true);
+});
+
+test('storage failures are reported outside gameplay copy and never stop play from starting',async()=>{
+ const {get,store}=await boot({storage:false});
+ assert.equal(get('menu').hidden,false);assert.equal(get('resume').disabled,false);
+ assert.equal(get('save-state').textContent,'Progress is not saving in this browser.');
+ assert.doesNotMatch(get('message').textContent,/Saving is unavailable/);
+ get('resume').onclick();assert.equal(get('menu').hidden,true);
+});

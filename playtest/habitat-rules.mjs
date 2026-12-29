@@ -166,7 +166,15 @@ export function loadHabitat(text){
    if(s.mud+s.damMud+(s.cargo?.mud||0)+s.loose.reduce((n,p)=>n+(p.mud||0),0)+(s.placedDam?.sections.reduce((n,p)=>n+p.mud,0)||0)+s.ledger.mudUsed!==s.ledger.mudGathered)return null;
   }else if((s.cargo?.mud||0)||s.loose.some(p=>p.mud)||s.placedDam?.sections.some(p=>p.mud))return null;
   if(s.journey!==undefined&&!validJourney(s.journey,s))return null;
-  s.journey??=initialJourney(s);
+  s.journey??=initialJourney(s);s.journey.firstNight??=null;
   s.carrying=!!s.cargo;s.stored=s.wood;s.groveStock=s.patches.aspen.stock;return s;
- }catch{return null;}
+  }catch{return null;}
+ }
+export function restoreHabitat(text,fresh){
+ if(text===null||text===undefined)return {state:fresh(),status:'new',reason:null};
+ let state=null;try{state=loadHabitat(text);}catch{}
+ if(state)return {state,status:'restored',reason:null};
+ let reason='Its records do not balance, so loading it could duplicate or lose supplies.';
+ try{const saved=JSON.parse(text);if(!saved||typeof saved!=='object'||saved.version!==2)reason='It was saved by an earlier version of this playtest.';}catch{reason='It could not be read.';}
+ return {state:fresh(),status:'rejected',reason};
 }
