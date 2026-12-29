@@ -16,13 +16,15 @@ Help an established family → found a suitable home → develop connected settl
 
 All three requested planning deliverables are complete for review: this roadmap, [procedural generation plan](design/procedural-generation-plan.md), and [building materials/realism plan](design/building-materials-and-realism-plan.md). [Request coverage review](PLAN-COMPLETION-REVIEW.md) validates capture against the available last-two-day discussions. Complete planning does not mean implemented or player-validated features.
 
+The [engagement roadmap](design/engagement-roadmap.md) (2026-12-28) sequences the next gameplay and UX phases inside this milestone map. It is planning, not implementation, and does not change the gates below.
+
 | Decision | Needed by | Current working direction | Resolution path |
 |---|---|---|---|
 | D1 Control and household scaling | M2 integration / M3 scope | Direct local control now; evaluate hybrid delegation later | Concrete alternatives for user review; research/control prototypes can proceed |
-| D2 Founding and integrated MVP boundary | M2 acceptance | Inherited family then found/occupy a viable new home in one main mode | Define occupation, reserve/time window, move/ownership and save behavior; review scope |
-| D3 Maintenance/failure pressure | Before later strength rules | Predictable forgiving construction, stable terrain | Review only if warned damage improves choices; no collapse requirement for M1 |
-| D4 Ecology and wildlife depth | M3/M4 content selection | Basic renewable supply first; richer recruitment/consumers later | Evidence and bounded pattern prototypes, then select pressure level |
-| D5 Art direction | Before substantial assets | Clear stylized silhouettes/materials/action feedback | Evaluate visual alternatives and device budget; detailed implementation deferred |
+| D2 Founding and integrated MVP boundary | M2 acceptance | Inherited family then found/occupy a viable new home in one main mode. 2026-12-28 direction: a standalone founding arc with two authored sites; the family move costs the rest of the day's effort, once per 6-day weather cycle; the old lodge persists | Define occupation, reserve/time window, move/ownership and save behavior; review scope |
+| D3 Maintenance/failure pressure | Before later strength rules | Predictable forgiving construction, stable terrain. 2026-12-28: one telegraphed high-water pulse accepted as a later weather pressure; still no collapse requirement | Review only if warned damage improves choices; no collapse requirement for M1 |
+| D4 Ecology and wildlife depth | M3/M4 content selection | Basic renewable supply first; richer recruitment/consumers later. 2026-12-28: wildlife visual-only first; a shared-forage event waits for evidence | Evidence and bounded pattern prototypes, then select pressure level |
+| D5 Art direction | Before substantial assets | Clear stylized silhouettes/materials/action feedback. 2026-12-28: substantial art and audio remain deferred; only readability fixes proceed | Evaluate visual alternatives and device budget; detailed implementation deferred |
 | D6 Cost/profile coefficients | Selected M1/PG1 implementation | Fictional candidate formulas, no scientific calibration claim | Engineering review and legal boundary traces; commit chosen constants and fixtures together |
 
 These are tracked design decisions, not reasons to stop already authorized investigation, documentation or routine fixes. Record the adopted choice when evidence or user direction resolves one.
@@ -41,7 +43,7 @@ Recorded baseline: 103 automated tests and compatibility-renderer browser checks
 |---|---|---|---|
 | M0: Trust the world | Movement, water, home and family communicate consistent state | In progress | Investigate white flash; clarify lodge/entrance and family; verify essential camera/controls on target devices |
 | M1: Help the family | Choose how to gather, transport and build through low water | Construction slice implemented; collision/balance/validation open | Two meaningful approaches, understandable physical feedback and observed player comprehension/appeal |
-| M2: Found a home | Explore, assess and establish another suitable home | Proposed integration | One persistent main-mode founding/recovery path, with viable alternatives and an explicit control model |
+| M2: Found a home | Explore, assess and establish another suitable home | Proposed integration; phase plan registered 2026-12-28, not started | One persistent main-mode founding/recovery path, with viable alternatives and an explicit control model |
 | M3: Develop settlements | Link homes, water and supplies at larger scale | Deferred design | Adopt household/control scope; demonstrate useful network choices without overwhelming repetitive labor |
 | M4: Varied environmental scenarios | Apply familiar rules in different reaches and conditions | Proposal; research can start now | Supported parameterized content with discoverable clues, legal solution witnesses and recovery |
 
@@ -79,6 +81,8 @@ Keep stable terrain and little/no erosion. Full fluid dynamics, pressure enginee
 ## M2 — establish a new home
 
 Depends on a readable M0 and a tested M1 loop. [#8](https://github.com/jschell/beaverbrook/issues/8) owns integration and [#13](https://github.com/jschell/beaverbrook/issues/13) owns shelter assessment.
+
+Recorded deviation (2026-12-28): the user authorized M2-scope planning and rules/design work to start while #1 native confirmation, #4 collision, the #5 decision and fresh-player validation remain open. The dependency and its gate text stand and are not treated as passed. Accepted risks and the exit criterion — founding does not become the default Pages entry until #1 is confirmed and #4 is dispositioned — are in the [engagement roadmap](design/engagement-roadmap.md).
 
 Before building, review a concrete proposal for:
 - Direct beaver control, management tasks or a hybrid; what control changes at founding.
@@ -126,4 +130,6 @@ Gate: each accepted instance has visible evidence, explicit outcome criteria, at
 4. Present the M2 control/founding proposal while M1 testing proceeds.
 5. Prototype scenario variation only from capabilities already proven in the chosen main mode.
 
-No new gameplay behavior is introduced by this roadmap.
+From 2026-12-28 the [engagement roadmap](design/engagement-roadmap.md) sequences items 3–5: fresh-player and device validation (#7, #15) interleaves with HUD triage (#23), the founding arc (#24) and later phases rather than waiting for them.
+
+No new gameplay behavior is introduced by this roadmap document. The engagement roadmap plans later gameplay changes as separately tracked phases; it is planning, not implementation.

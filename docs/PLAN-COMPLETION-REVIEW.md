@@ -80,6 +80,7 @@ Status here describes implementation separately from capture. Every row is captu
 | Items requiring input versus research/review | Classified | Roadmap decision register; implementation-plan final sections |
 | Create roadmap | Complete planning artifact | ROADMAP.md |
 | Complete roadmap + generation + material realism plans | Completed by this follow-up | Three linked deliverables above; runtime issues remain open |
+| Improve gameplay and the overarching UX while staying browser-first; one main mode for ages 8–10+ | Planning adopted 2026-12-28; implementation not started | [Engagement roadmap](design/engagement-roadmap.md); #23–#28; recorded M2 deviation in [ROADMAP](ROADMAP.md) |
 
 ## Gaps found and corrected
 
@@ -94,3 +95,5 @@ Status here describes implementation separately from capture. Every row is captu
 Proceed through roadmap M0, then select the bounded M1 construction/hauling slice. Planning work for M2 can proceed alongside testing. Procedural profiles must not reference absent main-mode actions.
 
 For future requests, add a coverage row or link an existing row, assign an issue, and update the roadmap only when scope/dependencies change. When implementation lands, link its commit, tests and observed limitations before changing disposition. This review closes the planning-capture task; it does not close #1–#16.
+
+The final table row was added 2026-12-28 under that rule; the rows above were reviewed on 2026-11-11.

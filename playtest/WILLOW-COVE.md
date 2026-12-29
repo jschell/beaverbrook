@@ -1,5 +1,7 @@
 # Willow Cove — playable opening
 
+> HUD update (2026-12-28): [HUD basics and safe save restore](HUD-BASICS.md) adds a live goal in the panel summary, 22-second messages, a 12 px text floor, live reduced-motion handling, a small “A good first night” card and a safe restore for rejected saves. The test count below is this record's original verification, not the current total.
+
 > M1 update: [wood, framework and sealing mud](M1-CONSTRUCTION.md) now governs production Creekside/lab construction. Wood builds a frame; mud packs the effective crest. Older one-wood-per-level costs below describe the preceding experiment. Saves retain paid structures and inventories; ordinary play receives no free stored materials. See the new record for current costs, sources, evidence and limits.
 
 > Tracking audit (2026-11-11): [current discussion dispositions and issue queue](../docs/IMPLEMENTATION-BACKLOG.md). This record describes its named experiment; historical verification counts do not claim current human/device validation.
@@ -10,7 +12,8 @@ See [M0 stabilization](M0-STABILIZATION.md) for the terrain-occlusion correction
 
 ## Implemented experience
 
-- The first invitation is to bring a leafy branch home. After the first delivery, messages fade after 12 seconds; optional “Need a nudge?” advice responds to current conditions.
+- The first invitation is to bring a leafy branch home. After the first delivery, messages fade after 22 seconds (12 when this record was written); optional “Need a nudge?” advice responds to current conditions and stays until dismissed.
+- A small “A good first night” card marks the first night the family eats fully behind a swimmable way home on any water stage. It is an early acknowledgment, not the low-water outcome below.
 - Players can browse for food, prune mixed loads, harvest stands, deepen the lodge approach, improve the family dam, excavate the two authored hauling cuts, explore or place a new dam. No prescribed work sequence or prerequisite skill tree.
 - The main HUD describes family access, stored suppers, weather and energy. Exact supplies and river values are available in collapsed notes; local actions remain visible. “Find home” turns the camera without moving the player.
 - A family adult and kit respond visibly to food and water access. The adult uses an authored swimming route when the entrance is accessible and waits on the bank otherwise. These are visual responses to real rules, not autonomous workers or a general animal AI simulation. They do not create or consume extra supplies.

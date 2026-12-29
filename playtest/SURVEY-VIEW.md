@@ -26,6 +26,12 @@ Browser checks exercised unavailable prediction in ordinary unsurveyed play, the
 
 The surrounding world used the compatibility renderer; the survey itself is 2D canvas. Physical iPad touch scrolling, label readability and player understanding remain open in #22/#15. In particular, verify that a player recognizes when a new upstream pond does not change lodge water downstream. Tests cannot establish that comprehension.
 
+## Module cache follow-ups (2026-11-12)
+
+Two commits after the slice above changed imports only. `37b1d75` points `survey-view.mjs` at the versioned `explore-rules.mjs` import the lodge section already uses, so survey and scene read one approach model. `005930d` bumps the `survey-2` cache-busting version on `dam-planner.mjs`, `explore-app.mjs` and `explore.html` so returning clients reload the corrected module graph.
+
+No rule, save or test changed; the count stayed at 126. These commits were browser-checked only as a returning cached client. Known limitation: cache-busting query strings let the browser load `explore-rules.mjs` more than once (unversioned from `explore-app.mjs` and `dam-planner.mjs`, versioned elsewhere). That is harmless while rules are pure and must be resolved before any rules module keeps state; see the [engagement roadmap](../docs/design/engagement-roadmap.md).
+
 ## Next work
 
 Validate the survey alongside gathering, hauling and nearby building choices, then continue M1 dam collision and route feedback. Broader founding/procedural progression remains on the roadmap. Additional world overlays are not required to use this first survey slice.

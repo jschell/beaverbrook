@@ -14,6 +14,8 @@ Completed planning package: [roadmap](docs/ROADMAP.md), [procedural generation](
 
 [Discussion and implementation backlog](docs/IMPLEMENTATION-BACKLOG.md) is the current status index, including resolved/superseded discussions and G01–G21. [GitHub issues](https://github.com/jschell/beaverbrook/issues) track actionable work and acceptance evidence.
 
+The [engagement roadmap](docs/design/engagement-roadmap.md) (2026-12-28) sequences the next gameplay and UX phases — readable HUD basics, a founding arc in the main mode, a flood pulse and later enrichment — for players around ages 8–10+. It is planning, not implemented behavior.
+
 ## Start here
 
 - [M1 construction slice](playtest/M1-CONSTRUCTION.md) — structural wood, sealing mud, depth-aware section costs and visible framework/packing; existing saves retain completed work. M1 collision and playtest gates remain open.

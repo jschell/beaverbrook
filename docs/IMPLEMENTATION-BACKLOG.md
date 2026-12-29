@@ -8,6 +8,8 @@ This is the current status index. GitHub issues track actionable work; linked de
 
 [Roadmap](ROADMAP.md) maps the issue queue to M0 stabilization, M1 established-family play, M2 founding, M3 settlement networks and M4 environmental scenarios, with separate behavior/player/device gates. [Environment and resource parameters](design/environment-and-resource-parameters.md) records candidate procedural variation and construction-material roles with wildlife sources. These additions are planning, not implemented features; the 39-document inventory below remains the original audit snapshot.
 
+The [engagement roadmap](design/engagement-roadmap.md) (2026-12-28) records the agreed order for the next gameplay and UX work — readable HUD basics and a safe save restore (#23), a founding arc in the main mode (#24), one telegraphed flood pulse (#25), a home held through a full dry cycle (#26), authored family scenes (#27) and bounded stale information (#28) — together with its decisions, known weaknesses and one recorded deviation. M2-scope planning and rules/design work start while #1, #4, the #5 decision and fresh-player validation remain open; the exit criterion is that founding does not become the default Pages entry until #1 is confirmed and #4 is dispositioned. It is planning, not implemented behavior, and leaves the milestone gate text unchanged.
+
 Starting-lodge placement and its visually disconnected entrance were explicitly opened under [PROG-01 / #8](https://github.com/jschell/beaverbrook/issues/8), coordinated with UX-01/SENSE-01/ART-01. Pond-edge integration remains an option. The bounded [bank-lodge clarity slice](../playtest/LODGE-ACCESS.md) now retains the current placement, identifies its type, and explains the entrance relationship under [#21](https://github.com/jschell/beaverbrook/issues/21); native/player acceptance remains open.
 
 ## Completed planning package
@@ -50,6 +52,20 @@ The [roadmap](ROADMAP.md), [procedural generation plan](design/procedural-genera
 
 [#22](https://github.com/jschell/beaverbrook/issues/22) and [implementation record](../playtest/SURVEY-VIEW.md): Plan dam now offers explored-ground contours, solid current/dashed completed-target shorelines and a lodge water comparison. Default off; no state/cost/camera changes. 126 tests/build and 15 rendered tablet viewport bounds checks pass. Native iPad and player comprehension remain open. Next: validate planning with hauling/building choices, then M1 collision/route feedback.
 
+## Survey module cache follow-ups
+
+Two commits on 2026-11-12 followed the survey entry above without a register update. `37b1d75` points `survey-view.mjs` at the versioned `explore-rules.mjs` import the lodge section already uses, so survey and scene share one approach model. `005930d` bumps the `survey-2` cache-busting version on `dam-planner.mjs`, `explore-app.mjs` and `explore.html` so returning clients reload the corrected module graph. Neither changes rules, saves or the test count. Details in the [survey record](../playtest/SURVEY-VIEW.md#module-cache-follow-ups-2026-11-12).
+
+## Engagement roadmap and local test gate
+
+The [engagement roadmap](design/engagement-roadmap.md) registers the 2026-12-28 plan and tracking issues #23–#28. Nothing in it is implemented; it records one deviation from the roadmap's M2 dependency, with its exit criterion, in the planning section above.
+
+Alongside it, tests that read module source (`creek-app`, `creek-scene`, `explore-scene`, `startup`, and later `explore-app`) now normalize CRLF line endings before stripping imports. Under `core.autocrlf=true` the worktree is CRLF while the index is LF, which had broken those 16 tests on a local checkout only; CI was unaffected. Local baseline on Node 24.24.0 / npm 11.21.3: 126 tests and build pass. CI stays on Node 22 by the user's choice. No gameplay, save or browser-verified behavior changed, and this entry adds no browser verification.
+
+## HUD basics and safe save restore
+
+[#23](https://github.com/jschell/beaverbrook/issues/23) and [implementation record](../playtest/HUD-BASICS.md): the first engagement-roadmap slice. The home panel summary shows the live goal; messages stay 22 seconds after the first delivery; storage failures are reported in the footer instead of inside hints; decision text has a 12 px floor; reduced motion is read live; and a first fully fed night behind a swimmable way home shows a small card. Boot goes through `restoreHabitat`: a rejected save is copied aside, explained in the menu and replaced only by an explicit Start fresh. Rules are otherwise unchanged. 136 tests and build pass on Node 24.24.0, including the first boot test of `explore-app.mjs`. A headless Edge check on both the WebGL and compatibility renderers passed the first-night flow with real key events, the three rejected-save paths, the storage-failure footer and the 15 #17 CSS viewports with the larger text. It is desktop headless evidence with mouse and keyboard only; native #17/#15 acceptance and child comprehension of the new copy remain open.
+
 ## Status and maintenance
 
 - **Resolved — implemented:** the bounded request exists with code/test evidence. This does not establish enjoyment, biological accuracy or device performance.
@@ -64,7 +80,7 @@ For a change, update its issue, this index and its implementation record togethe
 
 Reviewed all 39 Markdown files in the current Beaverbrook tree (including repository guidance), the 11 relevant current source documents in Ideas-for-projects, the visible Beaverbrook conversation and retrieved prior-discussion summaries. The document inventory below accounts for every reviewed repository file. Source material is read-only; Ideas-for-projects was not changed. Repeated conversation prompts such as “continue” are grouped with the subject they advance rather than treated as separate features. Unavailable full conversation transcripts cannot be exhaustively certified; no missing evidence is assumed resolved.
 
-Current implementation evidence includes `playtest/explore-*.mjs`, `habitat-rules.mjs`, `journey-rules.mjs`, `dam-{placement,planner,water,work}.mjs`, earlier `creek-*`, `reach-*`, `patch-*`, and their tests. Latest recorded suite: 103 passing tests and successful Pages deployment. Browser evidence used the compatibility renderer; native WebGL/phone and fresh-player claims remain open.
+Current implementation evidence includes `playtest/explore-*.mjs`, `habitat-rules.mjs`, `journey-rules.mjs`, `dam-{placement,planner,water,work}.mjs`, earlier `creek-*`, `reach-*`, `patch-*`, and their tests. At the initial audit the recorded suite was 103 passing tests with a successful Pages deployment; the dated sections above record later counts, currently 136. Browser evidence used the compatibility renderer; native WebGL/phone and fresh-player claims remain open.
 
 ## Actionable issue queue
 
@@ -86,8 +102,20 @@ Current implementation evidence includes `playtest/explore-*.mjs`, `habitat-rule
 | ART-01 | P3 / deferred | [#14 Finer visuals and animation plan](https://github.com/jschell/beaverbrook/issues/14) |
 | PLATFORM-01 | P1 / partial, device checks open | [#15 WebGL, mobile, accessibility and offline scope](https://github.com/jschell/beaverbrook/issues/15) |
 | RESEARCH-01 | P2 / open | [#16 Comparable games and ecological evidence](https://github.com/jschell/beaverbrook/issues/16) |
+| PLATFORM-01 slice | P1 / partial: hint clipping and overlay bounds fixed in 15 CSS tablet viewports; native iPad Safari touch, safe areas and WebGL open | [#17 iPad HUD hint clipping and tablet overlay validation](https://github.com/jschell/beaverbrook/issues/17) |
+| LOOP-01 slice | Behavior fixed; affected-device visual acceptance open | [#18 Loose supplies retain old elevation after channel excavation](https://github.com/jschell/beaverbrook/issues/18) |
+| WATER-01 slice | Behavior fixed; native iPad pixel confirmation open | [#19 Packed dam mud shows striped edges where it meets water](https://github.com/jschell/beaverbrook/issues/19) |
+| M0 readability slice | Implemented; native iPad readability and performance open | [#20 Make banks, dug channels and water depth easier to read](https://github.com/jschell/beaverbrook/issues/20) |
+| PROG-01 slice | Implemented; native/player acceptance open; does not close #8 | [#21 Clarify bank lodge chamber, passage and creek entrance](https://github.com/jschell/beaverbrook/issues/21) |
+| DAM-01/SENSE-01 slice | Implemented; native iPad and player comprehension open | [#22 Optional survey contours and actual versus target shorelines](https://github.com/jschell/beaverbrook/issues/22) |
+| ROADMAP-0.5 | P1 / implemented; layout re-check and player comprehension open | [#23 Readable HUD basics, safe save restore and a first micro-win](https://github.com/jschell/beaverbrook/issues/23) |
+| ROADMAP-1 | P1 / planned; child of #8 | [#24 Found a second home in the main mode: survey, build, occupy](https://github.com/jschell/beaverbrook/issues/24) |
+| ROADMAP-6 | P2 / planned | [#25 Add one telegraphed high-water pulse to the main mode](https://github.com/jschell/beaverbrook/issues/25) |
+| ROADMAP-2 | P2 / planned; known weakness recorded | [#26 Recognize a home held through a full dry cycle](https://github.com/jschell/beaverbrook/issues/26) |
+| ROADMAP-3 | P2 / planned | [#27 Add authored family reactions to state changes](https://github.com/jschell/beaverbrook/issues/27) |
+| ROADMAP-5 | P3 / planned; demoted | [#28 Show last-observed water and supplies on the map](https://github.com/jschell/beaverbrook/issues/28) |
 
-Suggested execution order: reproduce #1; improve #2 and run #7/#15 alongside changes; select a bounded #6/#3/#4/#5 slice. #3 precedes cost/strength tuning; #5 must choose cosmetic interpolation versus actual storage before claiming filling physics. #8 establishes the integration boundary before porting #9/#10/#13. #11/#12 depend on supported ecology, information and outcome rules. #14 remains evaluation only at the user's request.
+Suggested execution order: reproduce #1; improve #2 and run #7/#15 alongside changes; select a bounded #6/#3/#4/#5 slice. #3 precedes cost/strength tuning; #5 must choose cosmetic interpolation versus actual storage before claiming filling physics. #8 establishes the integration boundary before porting #9/#10/#13. #11/#12 depend on supported ecology, information and outcome rules. #14 remains evaluation only at the user's request. From 2026-12-28 the [engagement roadmap](design/engagement-roadmap.md) sequences this work: UX triage (#23), the founding arc (#24), the flood pulse (#25), the dry-cycle hold (#26), family scenes (#27) and stale information (#28), with fresh-player (#7) and device (#15) validation interleaved rather than deferred.
 
 ## Discussion disposition
 
@@ -133,8 +161,12 @@ Suggested execution order: reproduce #1; improve #2 and run #7/#15 alongside cha
 | Skill trees, maturity, family expertise and journal | Proposed | SENSE-01/PROG-01; essential danger clues must never require grind. No implemented skill tree. |
 | Persistent ownership, rewards, winter stores, generations | Partial storage; later scope open | Per-mode food/structures/saves exist; campaign journal, generations and colony ownership are not implemented. PROG-01/ANIMAL-01. |
 | Initial POC versus MVP assessment | Open validation gate | Technical POC exists; unified main-mode progression, human testing and device validation remain. TEST-01/PROG-01/PLATFORM-01. |
-| Save/reload, material accounting and local exports | Partial across modes | Creekside save validation/migration and separate experiment exports exist; no unified save/import/export/undo contract. PLATFORM-01/PROG-01. |
+| Save/reload, material accounting and local exports | Partial across modes | Creekside save validation/migration and separate experiment exports exist; a rejected Creekside save is preserved and explained rather than replaced ([HUD basics](../playtest/HUD-BASICS.md)). No unified save/import/export/undo contract. PLATFORM-01/PROG-01. |
 | Accessibility, offline-first and mobile | Partial / unverified | Keyboard/touch/reduced-motion support and local saves do not equal verified accessible mobile/offline product. PLATFORM-01. |
+| Improve gameplay and the overarching UX while staying browser-first | Resolved — planning adopted; implementation open | [Engagement roadmap](design/engagement-roadmap.md); #23–#28. No enjoyment or engagement claim. |
+| One main mode, ages 8–10+ first, phases kept separate, move rule with a per-cycle cooldown | Resolved — user direction 2026-12-28 | [Engagement roadmap](design/engagement-roadmap.md) decisions table; D2 direction in [ROADMAP](ROADMAP.md). |
+| Start M2-scope work while #1/#4/#5 and fresh-player validation are open | Resolved — recorded deviation with an exit criterion | [Engagement roadmap](design/engagement-roadmap.md); milestone gate text unchanged and not treated as passed. |
+| Local test gate: Node version and CRLF worktrees | Resolved — harness fix | Tests that read module source normalize line endings; 126 tests and build pass on Node 24.24.0; CI stays on Node 22. |
 
 ## Explicit supersessions
 
@@ -150,6 +182,9 @@ Suggested execution order: reproduce #1; improve #2 and run #7/#15 alongside cha
 | All design documents jointly define one finished ruleset | Each experiment's implementation record governs that experiment; the main-mode integration remains PROG-01. |
 | Success means the entire proposed low-water interval was survived | Current Willow Cove recognizes one fed low-water night with reserve, earliest day 5; SCEN-01's three-day example remains a separate proposal. |
 | Family presence means autonomous workers / additional colonies | Current adult and kit are authored feedback; First Reach queue is sequential shared-budget work for one household. |
+| Creekside has normal/dry flow only; high water exists separately in First Reach | Planned replacement, not implemented: one telegraphed flood pulse in the main mode ([#25](https://github.com/jschell/beaverbrook/issues/25)). Current behavior is unchanged until it lands. |
+| New lodge construction is not available in the default mode | Planned replacement, not implemented: a founding arc in the main mode ([#24](https://github.com/jschell/beaverbrook/issues/24)). Current behavior is unchanged until it lands. |
+| Willow Cove recognizes exactly one outcome, a fed low-water night | Kept as the first recognition, with a planned later outcome: a home held through a full dry cycle ([#26](https://github.com/jschell/beaverbrook/issues/26)). |
 
 ## Original G01–G21 finding reconciliation
 
@@ -163,20 +198,20 @@ The [original review](reviews/gameplay-design-review.md) remains a historical do
 | G04 Resource purposes/costs | Resolved at trial-rule level | Per-mode material, food, effort and deposit contracts/tests exist; realistic material differences remain DAM-01/LOOP-01. |
 | G05 Goal evidence | Partial | Depth, food, forecasts and outcome checks exist; novice interpretation/unknown-state consistency remains TEST-01/FOG-01. |
 | G06 Observable victory | Resolved for implemented scenarios | Pure state predicates and actual consumption in `journey-rules.mjs`/`tests/journey.test.mjs`; understanding is a separate observation. |
-| G07 Recoverable mistakes | Partial | Legal recovery traces exist; clarity/fairness and new-home recovery in main mode remain TEST-01/PROG-01. |
+| G07 Recoverable mistakes | Partial | Legal recovery traces exist; a rejected save is kept and explained. Clarity/fairness and new-home recovery in main mode remain TEST-01/PROG-01. |
 | G08 Construction agency | Resolved for current POC | Direct local work, arbitrary bank endpoints and section heights in bounded Creekside demo; not all buildings freely placeable. |
 | G09 Information disclosure | Partial | Forecast/preview/local clues exist; full terrain preview and stale-state consistency remain FOG-01/SENSE-01. |
 | G10 Maturity and baseline usability | Partial | Current basic controls are ungated; proposed progression has no adopted trigger model. SENSE-01. |
-| G11 Opening and help | Partial | First haul, optional hints and fading guidance implemented; comprehension/pacing remains TEST-01. |
+| G11 Opening and help | Partial | First haul, optional hints and fading guidance implemented, with a persistent goal, longer message lifetime and a first-night card ([HUD basics](../playtest/HUD-BASICS.md)); comprehension/pacing remains TEST-01. |
 | G12 Family presence | Partial | Visible adult/kit implemented, but user confusion proves explanation still open. UX-01. |
 | G13 Transfer versus replay | Open validation | Several experiments are not evidence of player knowledge transfer. TEST-01/SENSE-01. |
 | G14 Difficulty/accessibility | Partial | Forgiving budgets/recovery and controls exist; age/difficulty/device evidence remains TEST-01/PLATFORM-01. |
-| G15 Relocation/restraint | Partial | First Reach household moves and no-dam deep bend exist; default-mode integration remains PROG-01. |
+| G15 Relocation/restraint | Partial | First Reach household moves and no-dam deep bend exist; default-mode integration remains PROG-01. A main-mode founding arc is planned in #24, not implemented. |
 | G16 Ecology as choices | Partial | Shared stock, recovery and water/harvest tradeoffs in experiments; ECO-01/TEST-01 remain. |
 | G17 Experiment integration | Partial | First Reach integrates some settlement systems; it is separate from Creekside. PROG-01. |
 | G18 Engagement evidence | Open | TEST-01; test counts and developer completions cannot close it. |
-| G19 Campaign/mastery sequence | Proposed / deferred | Tutorial-to-founding-to-colony direction, no adopted full curriculum. PROG-01/SENSE-01. |
-| G20 Rewards/persistence | Partial | Local world persistence exists; journal, campaign rewards and generations remain PROG-01. |
+| G19 Campaign/mastery sequence | Proposed / deferred | Tutorial-to-founding-to-colony direction, no adopted full curriculum. PROG-01/SENSE-01. The engagement roadmap sequences the first phases without adopting a campaign. |
+| G20 Rewards/persistence | Partial | Local world persistence exists; journal, campaign rewards and generations are explicitly deferred by the 2026-12-28 engagement roadmap, not near-term PROG-01 work. |
 | G21 Sandbox purpose | Partial | Continued Creekside experimentation is implemented; restorative/free-play balance remains TEST-01/PROG-01. |
 
 ## Document inventory
