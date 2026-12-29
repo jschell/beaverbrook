@@ -5,7 +5,8 @@ import {damWorkSites,nextDamWork} from './dam-work.mjs';
 import {createDamPlanner} from './dam-planner.mjs?v=survey-2';
 import {CRESTS} from './dam-placement.mjs';
 import {createExploreScene} from './explore-scene.mjs?v=hud-1';
-import {BOUNDS,LODGE,CHANNELS,movementMode,groundHeight,waterDepth} from './explore-rules.mjs';
+import {BOUNDS,LODGE,CHANNELS,movementMode,groundHeight,waterDepth,activeHome,SITES} from './explore-rules.mjs';
+import {siteStatus} from './founding-rules.mjs';
 import {freshHabitat,freshDamLab,habitatMove,habitatOptions,primaryHabitatAction,habitatAction,restoreHabitat,PATCHES,DAM,localPlace,homeStatus,channelStatus,weather,DAY_WORK} from './habitat-rules.mjs';
 
 const el=id=>document.getElementById(id),lab=new URLSearchParams(location.search).get('mode')==='dam-lab',saveKey=lab?'beaverbrook-dam-lab-v1':'beaverbrook-creekside-habitat-v2';
@@ -75,7 +76,7 @@ function drawMap(){
   ctx.fillRect((x+BOUNDS)*scale,(z+BOUNDS)*scale,scale+.2,scale+.2);
  }
  function mark(point,color,label,dx=10,dy=-10){const x=(point.x+BOUNDS)*scale,z=(point.z+BOUNDS)*scale;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,z,5,0,Math.PI*2);ctx.fill();ctx.font='bold 18px system-ui';ctx.fillText(label,x+dx,z+dy);}
- mark(LODGE,'#f4ddb1','Lodge');
+  const home=activeHome(state);mark(home,'#f4ddb1',home.id==='lodge'?'Lodge':'Home');for(const p of SITES)if(state.known[p.id]&&p.id!==home.id)mark(p,'#e6d6a3',p.name);
  mark(DAM,'#d6b585','Family dam');
  if(state.placedDam)for(const p of state.placedDam.sections){ctx.strokeStyle=p.level?'#e6c191':'#d18970';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo((p.a.x+24)*scale,(p.a.z+24)*scale);ctx.lineTo((p.b.x+24)*scale,(p.b.z+24)*scale);ctx.stroke();}
  for(const p of PATCHES)if(state.known[p.id])mark(p,'#e6d6a3',p.name.replace('Bank ','').replace(' stand',''));
@@ -126,7 +127,8 @@ function updateHud(){
  if(place?.type==='mud')story='Soft sealing material is exposed here. Mud packs the gaps in a wooden framework; it does not replace structural wood.';
  if(place?.type==='patch'){const p=place.point;story=state.patches[p.id].stock===0?'Only cut stems remain here. Leave time for new growth, or try another stand.':p.description;}
  if(place?.type==='lodge')story='This bank lodge has a dry chamber and a passage to the creek entrance. Open “How the lodge connects to the creek” in Home and creek to inspect it. Rest here when you are ready for tomorrow. The family eats from your supply, and the creek can change overnight.';
- if(place?.type==='dam')story=state.dam===0?'Water slips through the gaps. Holding more water could help the lodge and your hauling routes.':'The pond reaches farther along the banks. Consider what a higher or lower pond would change.';
+  if(place?.type==='dam')story=state.dam===0?'Water slips through the gaps. Holding more water could help the lodge and your hauling routes.':'The pond reaches farther along the banks. Consider what a higher or lower pond would change.';
+  if(place?.type==='site'){const site=siteStatus(state,place.site.id,DAY_WORK);detail=`Entrance depth ${site.depth.toFixed(2)} · ${site.protected?'deep enough to swim now':'too shallow to swim'} · ${site.stage===0?'Framework needs 4 wood delivered here.':site.stage===1?'Packing needs 2 mud delivered here.':'Shelter finished.'} ${site.move||''}`;story=site.dig?(site.dug?'The entrance is open to deep water. Build a shelter here; then the family can move in.':'A low bank at a bend of the creek. Digging here opens a deeper entrance without a dam.'):'A meadow bank beside the creek. Without a dam its entrance stays too shallow; with one, this is a home near the alder.';}
  if(place?.type==='customDam')story='Wood builds the framework; mud packs it. Only a packed crest holds the target water. Low sections and bank bypasses still matter.';
  if(place?.type==='channel')story=channelStatus(state,place.point.id).swimmable?'This cut now floats a load. Try it on your next supply trip.':state.channels[place.point.id]?'The cut is too shallow to float a load now. You could deepen it or retain more water.':'A low strip leads toward useful growth. Digging here could bring water closer to it.';
  el('place-story').textContent=story;
@@ -144,7 +146,7 @@ function interact(action){
 }
 el('nudge').onclick=()=>message(journeyHint(state),{persistent:true});
 el('hint-close').onclick=()=>{el('hint-panel').hidden=true;el('nudge').focus();};
-el('face-home').onclick=()=>{yaw=Math.atan2(state.x-LODGE.x,state.z-LODGE.z);message('The family lodge is ahead. Approach it to leave supplies or rest.');};
+el('face-home').onclick=()=>{const home=activeHome(state);yaw=Math.atan2(state.x-home.x,state.z-home.z);message('The family home is ahead. Approach it to leave supplies or rest.');};
 el('moment-close').onclick=()=>{el('chapter-moment').hidden=true;el('view').focus();};
 el('resume').onclick=()=>setPause(false);
 el('restart').onclick=()=>{holdSave=false;el('resume').disabled=false;el('restore-note').hidden=true;state=newRun();el('chapter-moment').hidden=true;selectedWork=null;yaw=0;distance=6.5;toggleMap(false);setPause(false);mapDirty=true;message(lab?'Pick up the timber beside you, or open Plan dam to experiment.':journeyHint(state));updateHud();};

@@ -46,6 +46,8 @@ Status: implemented 2026-12-28. A headless desktop browser check passed on both 
 
 A bounded child of [#8](https://github.com/jschell/beaverbrook/issues/8), in three slices: rules and ledgers first, then the survey, then building and occupancy.
 
+Status: slice 1a (rules, ledgers, migration) implemented 2026-12-29; slices 1b and 1c are not started. Site positions were fixed against the terrain: the meadow cannot be dug, so a low dam keeps it swimmable in normal flow only and a medium dam also holds it through low water; the deep bend reaches deep water with a dig and no dam. See the [implementation record](../../playtest/FOUNDING-ARC.md).
+
 - Player decision: after the first low-water outcome, where a second home should go. The meadow site needs a new player dam and sits near food. The deep bend needs an excavated entrance, needs no dam, and puts deep water at the door, so loads can be swum.
 - Visible consequence: a named kit asks for room and follows the player during the survey; each site gets a card in plain words (what I saw, my guess, what I still wonder, my options, what happened) including the mud it needs against the mud the creek has; the shelter rises through the existing stakes, framework and packed stages; the family moves; the creek's banks show a cosmetic response when the work is done; a heron may land at the new pond as a one-time discovery.
 - Recovery path: the old lodge stays usable. Unspent deposits stay recoverable; spent material never returns. Moving back follows the same cost and cooldown.
