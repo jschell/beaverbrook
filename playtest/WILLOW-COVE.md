@@ -1,5 +1,7 @@
 # Willow Cove — playable opening
 
+> Founding update (2026-12-29): [the founding arc](FOUNDING-ARC.md) adds two shelter sites shown in the scene, a five-part site card, the kit's ask in the goal line after the first low-water outcome, and a family move into a finished second home with a swimmable entrance. Rest, the family and the journey witnesses follow the occupied home. The heron treat, sound and player validation remain open.
+
 > HUD update (2026-12-28): [HUD basics and safe save restore](HUD-BASICS.md) adds a live goal in the panel summary, 22-second messages, a 12 px text floor, live reduced-motion handling, a small “A good first night” card and a safe restore for rejected saves. The test count below is this record's original verification, not the current total.
 
 > M1 update: [wood, framework and sealing mud](M1-CONSTRUCTION.md) now governs production Creekside/lab construction. Wood builds a frame; mud packs the effective crest. Older one-wood-per-level costs below describe the preceding experiment. Saves retain paid structures and inventories; ordinary play receives no free stored materials. See the new record for current costs, sources, evidence and limits.

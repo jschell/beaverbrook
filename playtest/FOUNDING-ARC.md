@@ -4,7 +4,7 @@
 
 ## Slice 1a — rules, ledgers and migration
 
-Status: implemented in rules, actions and minimal labels. Shelter and site visuals, site cards and the reward beat follow in slices 1b and 1c.
+Status: implemented 2026-12-29 in rules, actions and minimal labels. The scene, card and goal work followed in slices 1b and 1c below.
 
 ### Player decision, consequence and recovery
 
@@ -26,4 +26,22 @@ Status: implemented in rules, actions and minimal labels. Shelter and site visua
 
 143 tests and build pass on Node 24.24.0 (CI uses 22); 7 tests are new. Two witnessed plans are asserted to differ: the **meadow plan** (teleported: medium dam at the authored suggestion across five sections, shelter, move in, cooldown, move back in a later cycle) and the **deep bend plan** (real movement: fell the willow, store at the lodge, draw wood, walk to the bend, dig, build, pack, move in, first night witnessed at the new home). The terrain test pins the asymmetric edges above. Tamper tests reject stage 3, an unfinished home, a future move day, a dug meadow, vanished deposits and standing inside a shelter. A headless Edge check on the WebGL renderer passed the existing browser flow with 0 failures; the site actions were not exercised in a browser.
 
-Limits: there are no shelter or site visuals yet, and the scene still draws the family at the lodge after a move, so a move is not yet shown. Site cards, the named kit, the reward beat and the discovery treat are not built. The meadow's suggested dam is an authored forecast; the planner preview remains the truth for a player's own plan. Nothing here is evidence of enjoyment.
+Limits at the end of 1a: there were no shelter or site visuals yet, and the scene still drew the family at the lodge after a move. Site cards, the named kit, the reward beat and the discovery treat were not built. The meadow's suggested dam is an authored forecast; the planner preview remains the truth for a player's own plan. Nothing here is evidence of enjoyment.
+
+## Slices 1b and 1c — shelter sites, site cards, the kit's ask and the new home
+
+Status: implemented 2026-12-29. Rules from slice 1a are unchanged except for the pure card and goal text functions below.
+
+### What a player sees
+
+- **Shelter sites in the scene.** Each authored site draws a marker once it is known, then stakes once material is delivered, the framework, and a packed dome with a cosmetic cluster of flowers. Parts follow the rules stage through `updateShelters`; the dome is registered as scenery that fades in front of the camera. Digging the bend adds a visible entrance mouth at its approach point. The landscape rebuild key includes the bend dig, so the terrain and water update when it is dug.
+- **The family follows the occupied home.** `updateFamily` reads `activeHome`: the adult swims or waits between the shelter and its approach, and is hidden when the player is far. Within about 3 units of a surveyed site the kit appears beside it and faces the player (`kit.userData.surveying`), so the named kit "comes along" without any pathfinding.
+- **A site card in plain words.** `siteCard(s,id)` returns five kid-phrased parts in a fixed order: *What I saw* (entrance depth, shelter stage, whether the bank can be dug), *My guess* (the meadow's low-dam and medium-dam forecast, or the bend's dry-proof entrance), *What I still wonder*, *My options* (dig, deliver wood or mud, move in or rest, and the mud within reach), and *What happened*. The app renders them as separate lines in the nearby panel.
+- **The kit's ask and the goal line.** After the first low-water outcome (`journey.completedDay`), `foundingText` replaces the free-exploration goal and hint in three stages: no progress → “The kit asks for room. Compare the two banks for a second home.”; any dig or framework → “Finish the shelter. Then the family can move in.”; occupied → “Settle into the new home. Keep its way in deep enough to swim.” The opening goal is untouched until that outcome.
+- **Moment cards.** “A shelter is finished” when any site reaches stage 2, and “A new home” when the family moves in, naming the shelter. They share the existing card with the low-water and first-night cards. The HUD home line now reads “Way home is deep enough to swim” or “Shallow way home · costs 2 effort after rest” instead of naming the lodge.
+
+### Verification and limits
+
+148 tests and build pass on Node 24.24.0 (CI uses 22); 5 are new: the scene follows shelter stages and the occupied home and shows the dug mouth; the card's five parts and their content; the goal stages; the two moment cards and the home-aware HUD through a booted `explore-app`. The headless Edge check was extended with a founding section driven by real clicks on local actions from seeded saves that must pass the save validator: deliver, set down, dig, build, pack, move in, map, rest, and the three goal stages with their nudge hints. It passed with 0 failures on both the WebGL and the compatibility renderer, with no page or network errors.
+
+Limits: the kit has no dialogue beyond the ask and the hint; it appears at a surveyed site rather than walking there. The heron discovery treat, sound and the meadow's "shortens a trip" payoff are not built. Browser evidence is desktop headless with mouse and keyboard only; nothing here is evidence that a child finds the arc, reads the card or enjoys it (#7).

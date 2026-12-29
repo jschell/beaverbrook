@@ -71,3 +71,15 @@ test('family explanation follows actual access and food independently without ch
  s={...s,food:0};assert.match(familyActivity(s),/can swim/);assert.match(familyActivity(s),/needs more food/,'hungry does not incorrectly imply the route is shallow');
  s={...s,entrance:0};assert.match(familyActivity(s),/stays by the bank/);assert.match(familyActivity(s),/needs more food/);
 });
+
+test('after the first low-water night the kit asks for room, and the goal follows the founding stage',async()=>{
+ const {journeyHint,journeyStatus}=await import('../playtest/journey-rules.mjs');
+ let s=freshHabitat({flexible:true,construction:true});s=act(at(s,LODGE),'entrance');s=deliver(s,PATCHES[0]);s=deliver(s,PATCHES[0]);s=rest(s,3);s=rest(s,1);
+ assert.equal(s.journey.completedDay,5);
+ assert.match(journeyStatus(s).goal,/Compare the two banks/,'the goal line carries the kit ask');assert.match(journeyHint({...s,food:6}),/kit asks for room/,'the hint asks once the family is fed');
+ s=structuredClone(s);s.founding.sites.bend.dug=1;
+ assert.match(journeyStatus(s).goal,/Finish the shelter/);assert.match(journeyHint({...s,food:6}),/needs wood, then mud/);
+ s.founding.sites.bend.stage=2;s.founding.home='bend';s.founding.movedDay=s.day;
+ assert.match(journeyStatus(s).goal,/Settle into the new home/);assert.match(journeyHint({...s,food:6}),/Your new home stays safe/);
+ const early=freshHabitat({flexible:true});assert.doesNotMatch(journeyStatus(early).goal,/kit/,'no founding goal before the first outcome');
+});

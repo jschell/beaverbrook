@@ -44,3 +44,17 @@ export function siteForecast(s,id){
  return out;
 }
 export function mudWithinReach(s){return MUD_BANKS.reduce((n,p)=>n+(s.mudBanks?.[p.id]||0),0)+(s.mud||0)+(s.damMud||0)+siteDeposits(s,'mud')+(s.cargo?.mud||0)+(s.placedDam?.sections||[]).reduce((n,p)=>n+p.mud,0);}
+export function siteCard(s,id,dayWork=12){
+ const status=siteStatus(s,id,dayWork),forecast=siteForecast(s,id),options=[];
+ if(status.dig&&!status.dug)options.push('dig the entrance (3 effort)');
+ if(status.stage===0)options.push('deliver '+status.next.wood+' wood here for the framework'+(forecast?' (a low dam below needs about '+forecast[1].wood+' wood and '+forecast[1].mud+' mud; a medium one about '+forecast[2].wood+' wood and '+forecast[2].mud+' mud)':''));
+ if(status.stage===1)options.push('deliver '+status.next.mud+' mud here to pack the shelter');
+ if(status.stage===2)options.push(status.occupied?'rest here when you are ready':'let the family move in'+(status.move?' ('+status.move+')':''));
+ return [
+  'What I saw: the way in is '+(status.protected?'deep enough to swim':'only '+status.depth.toFixed(2)+' deep, too shallow to swim')+'. The shelter is '+['not started','a framework','finished'][status.stage]+'.'+(status.dig?' The entrance '+(status.dug?'is dug open.':'can be dug.'):' This bank cannot be dug.'),
+  'My guess: '+(forecast?'a low dam keeps it swimmable in normal flow only (about '+forecast[1].depth.toFixed(2)+', '+forecast[1].dryDepth.toFixed(2)+' at low water). A medium dam holds it all cycle (about '+forecast[2].depth.toFixed(2)+', '+forecast[2].dryDepth.toFixed(2)+').':'once dug, this entrance stays deep even at low water.'),
+  'What I still wonder: '+(status.occupied?'will it hold through the next dry spell?':'will the family settle here? The way in must stay deep enough to swim.'),
+  'My options: '+(options.join('; ')||'nothing right now')+'.'+(forecast?' Mud within reach: about '+mudWithinReach(s)+'.':''),
+  'What happened: '+(status.occupied?'the family lives here now.':status.stage===1?'the framework is up.':'nothing is built yet.')
+ ];
+}

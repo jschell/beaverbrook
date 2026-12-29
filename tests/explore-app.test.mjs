@@ -7,6 +7,7 @@ import * as habitat from '../playtest/habitat-rules.mjs';
 import * as journey from '../playtest/journey-rules.mjs';
 import * as placement from '../playtest/dam-placement.mjs';
 import * as construction from '../playtest/construction-rules.mjs';
+import * as founding from '../playtest/founding-rules.mjs';
 import {lodgeSection} from '../playtest/lodge-section.mjs';
 import {damWorkSites,nextDamWork} from '../playtest/dam-work.mjs';
 
@@ -26,7 +27,7 @@ async function boot({saved={},storage=true}={}){
  for(const id of ['restore-note','chapter-moment','map-panel','dam-planner','work-direction','work-help','face-new','drop','nearby'])get(id).hidden=true;
  const memory={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,String(value))};
  const broken={getItem(){throw new Error('blocked');},setItem(){throw new Error('blocked');}};
- const context=vm.createContext({...rules,...habitat,...journey,...placement,...construction,lodgeSection,damWorkSites,nextDamWork,
+ const context=vm.createContext({...rules,...habitat,...journey,...placement,...construction,...founding,lodgeSection,damWorkSites,nextDamWork,
   createExploreScene:()=>({mode:'test',update(){},projectWorkSites:()=>[]}),createDamPlanner:()=>({toggle(){},previewState:null,open:false}),
   document:{getElementById:get,createElement:()=>new Element('created'),addEventListener(){}},window:{addEventListener(){}},location:{search:''},URLSearchParams,structuredClone,
   localStorage:storage?memory:broken,matchMedia:()=>({matches:false,addEventListener(){}}),ResizeObserver:class{observe(){}},requestAnimationFrame:()=>0,performance:{now:()=>0}});
@@ -73,6 +74,7 @@ test('storing food and resting shows the first-night card once and records it in
  assert.equal(get('chapter-moment').hidden,false);assert.equal(get('moment-title').textContent,'A good first night');assert.match(get('moment-detail').textContent,/swam home/);
  assert.match(get('message').textContent,/swam home and ate well/);
  const saved=habitat.loadHabitat(store.get(KEY));assert.equal(saved.day,2);assert.equal(saved.journey.firstNight,2);assert.equal(saved.journey.completedDay,null);
+ assert.match(get('home-state').textContent,/Way home is deep enough to swim/,'the HUD describes the occupied home');
  assert.equal(get('goal-line').textContent,journey.journeyStatus(saved).goal);
  get('moment-close').onclick();assert.equal(get('chapter-moment').hidden,true);
 });
@@ -83,4 +85,22 @@ test('storage failures are reported outside gameplay copy and never stop play fr
  assert.equal(get('save-state').textContent,'Progress is not saving in this browser.');
  assert.doesNotMatch(get('message').textContent,/Saving is unavailable/);
  get('resume').onclick();assert.equal(get('menu').hidden,true);
+});
+
+test('finishing a shelter and moving in each show a moment card, and the HUD follows the new home',async()=>{
+ const act=(st,id)=>{const r=habitat.habitatAction(st,id);assert.notEqual(r.state,st,r.message);return r.state;};
+ const bend=rules.SITES[1];
+ let s=habitat.freshHabitat({flexible:true,construction:true});
+ s=act({...s,x:-4,z:4.8},'gatherMud');s=act({...s,x:bend.x,z:bend.z+2.2},'siteDeposit');s=act({...s},'siteDig');
+ s.founding.sites.bend.wood=4;s.ledger.woodHarvested+=4;s.founding.sites.bend.stage=1;
+ const {get,store}=await boot({saved:{[KEY]:JSON.stringify(s)}});
+ get('resume').onclick();assert.equal(get('chapter-moment').hidden,true);
+ assert.match(get('place-story').innerHTML,/My guess:/,'the site card is shown at the site');
+ button(get,'Pack the shelter').onclick();
+ assert.equal(get('moment-title').textContent,'A shelter is finished');get('moment-close').onclick();
+ assert.match(button(get,'Family moves in').textContent,/Family moves in/);button(get,'Family moves in').onclick();
+ assert.equal(get('moment-title').textContent,'A new home');assert.match(get('moment-detail').textContent,/deep bend/);
+ const saved=habitat.loadHabitat(store.get(KEY));assert.equal(saved.founding.home,'bend');assert.equal(saved.effort,habitat.DAY_WORK,'the move used the rest of the day');
+ assert.match(get('home-state').textContent,/Way home is deep enough to swim/,'the HUD describes the occupied home');
+ assert.equal(get('goal-line').textContent,journey.journeyStatus(saved).goal);
 });

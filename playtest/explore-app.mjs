@@ -4,9 +4,9 @@ import {familyOutlook,familyActivity,journeyStatus,journeyHint,journeyFeedback} 
 import {damWorkSites,nextDamWork} from './dam-work.mjs';
 import {createDamPlanner} from './dam-planner.mjs?v=survey-2';
 import {CRESTS} from './dam-placement.mjs';
-import {createExploreScene} from './explore-scene.mjs?v=hud-1';
+import {createExploreScene} from './explore-scene.mjs?v=founding-1';
 import {BOUNDS,LODGE,CHANNELS,movementMode,groundHeight,waterDepth,activeHome,SITES} from './explore-rules.mjs';
-import {siteStatus} from './founding-rules.mjs';
+import {siteStatus,siteCard} from './founding-rules.mjs';
 import {freshHabitat,freshDamLab,habitatMove,habitatOptions,primaryHabitatAction,habitatAction,restoreHabitat,PATCHES,DAM,localPlace,homeStatus,channelStatus,weather,DAY_WORK} from './habitat-rules.mjs';
 
 const el=id=>document.getElementById(id),lab=new URLSearchParams(location.search).get('mode')==='dam-lab',saveKey=lab?'beaverbrook-dam-lab-v1':'beaverbrook-creekside-habitat-v2';
@@ -99,7 +99,7 @@ function updateHud(){
  el('load').textContent=state.cargo?[state.cargo.wood?state.cargo.wood+' wood':'',state.cargo.mud?state.cargo.mud+' mud':'',state.cargo.food?state.cargo.food+' food':''].filter(Boolean).join(' + ')+' in tow':'Free paws';
  el('stock').textContent=`Day ${state.day} · ${weather(state)==='dry'?'low water':'steady flow'}`;
  el('colony').textContent=`Lodge: ${state.food} food (${home.foodNights} nights), ${state.wood} wood, ${state.mud} mud · Dam: ${state.damWood} wood + ${state.damMud} mud delivered`;
- el('home-state').textContent=home.protected?'Lodge approach submerged':'Shallow approach · costs 2 effort after rest';
+ el('home-state').textContent=home.protected?'Way home is deep enough to swim':'Shallow way home · costs 2 effort after rest';
  workSites=damWorkSites(state);const workHere=workSites.find(p=>p.local),target=workSites.find(p=>p.id===selectedWork);
  el('play').classList.toggle('has-work-goal',!!target);el('face-new').hidden=!state.placedDam;el('face-new').textContent=workSites.some(p=>p.id!=='family'&&p.needsWork)?'Find next section':'Inspect new dam';el('work-direction').hidden=!target;el('work-direction').textContent=target?target.name+' · '+Math.ceil(target.distance)+' units away · '+target.prompt:'';
  el('work-help').hidden=!workHere;el('work-help').textContent=workHere?workHere.prompt+' — '+workHere.detail:'';
@@ -127,11 +127,12 @@ function updateHud(){
  if(place?.type==='mud')story='Soft sealing material is exposed here. Mud packs the gaps in a wooden framework; it does not replace structural wood.';
  if(place?.type==='patch'){const p=place.point;story=state.patches[p.id].stock===0?'Only cut stems remain here. Leave time for new growth, or try another stand.':p.description;}
  if(place?.type==='lodge')story='This bank lodge has a dry chamber and a passage to the creek entrance. Open “How the lodge connects to the creek” in Home and creek to inspect it. Rest here when you are ready for tomorrow. The family eats from your supply, and the creek can change overnight.';
-  if(place?.type==='dam')story=state.dam===0?'Water slips through the gaps. Holding more water could help the lodge and your hauling routes.':'The pond reaches farther along the banks. Consider what a higher or lower pond would change.';
-  if(place?.type==='site'){const site=siteStatus(state,place.site.id,DAY_WORK);detail=`Entrance depth ${site.depth.toFixed(2)} · ${site.protected?'deep enough to swim now':'too shallow to swim'} · ${site.stage===0?'Framework needs 4 wood delivered here.':site.stage===1?'Packing needs 2 mud delivered here.':'Shelter finished.'} ${site.move||''}`;story=site.dig?(site.dug?'The entrance is open to deep water. Build a shelter here; then the family can move in.':'A low bank at a bend of the creek. Digging here opens a deeper entrance without a dam.'):'A meadow bank beside the creek. Without a dam its entrance stays too shallow; with one, this is a home near the alder.';}
+ if(place?.type==='dam')story=state.dam===0?'Water slips through the gaps. Holding more water could help the lodge and your hauling routes.':'The pond reaches farther along the banks. Consider what a higher or lower pond would change.';
+ if(place?.type==='site'){const site=siteStatus(state,place.site.id,DAY_WORK);detail=`Entrance depth ${site.depth.toFixed(2)} · ${site.protected?'deep enough to swim now':'too shallow to swim'} · ${site.stage===0?'Framework needs 4 wood delivered here.':site.stage===1?'Packing needs 2 mud delivered here.':'Shelter finished.'} ${site.move||''}`;story=site.dig?(site.dug?'The entrance is open to deep water. Build a shelter here; then the family can move in.':'A low bank at a bend of the creek. Digging here opens a deeper entrance without a dam.'):'A meadow bank beside the creek. Without a dam its entrance stays too shallow; with one, this is a home near the alder.';}
  if(place?.type==='customDam')story='Wood builds the framework; mud packs it. Only a packed crest holds the target water. Low sections and bank bypasses still matter.';
  if(place?.type==='channel')story=channelStatus(state,place.point.id).swimmable?'This cut now floats a load. Try it on your next supply trip.':state.channels[place.point.id]?'The cut is too shallow to float a load now. You could deepen it or retain more water.':'A low strip leads toward useful growth. Digging here could bring water closer to it.';
  el('place-story').textContent=story;
+ if(place?.type==='site')el('place-story').innerHTML=siteCard(state,place.site.id,DAY_WORK).map(part=>`<span class="card-line">${part}</span>`).join('');
  const reason=options.filter(a=>!a.enabled&&a.reason).map(a=>a.reason);el('place-detail').textContent=detail+(reason.length?' '+[...new Set(reason)].join(' '):'');
  if(mapOpen&&mapDirty)drawMap();
 }
@@ -140,7 +141,11 @@ function interact(action){
  if(paused||mapOpen||planning)return;
  if(action==='interact')action=primaryHabitatAction(state)?.id;
  const before=state,result=habitatAction(state,action);state=result.state;message(journeyFeedback(before,state,action)||result.message);
- if(!lab&&!before.journey.completedDay&&state.journey.completedDay)celebrate('A home through low water','The family spent a low-water night fed, with food left. Your changes made this home work. Keep this creek, improve a hauling route, or explore for another crossing.');
+ const finishedShelter=!lab&&Object.entries(state.founding?.sites||{}).find(([id,site])=>site.stage===2&&before.founding?.sites?.[id]?.stage!==2);
+ const movedIn=!lab&&!before.founding?.home&&state.founding?.home;
+ if(movedIn)celebrate('A new home','The family moved into the '+ (state.founding.home==='meadow'?'meadow bank':'deep bend')+' shelter. The old lodge keeps its stores. Rest here when you are ready for tomorrow.');
+ else if(finishedShelter)celebrate('A shelter is finished','Packing is done. The family can move in once the way in is deep enough to swim.');
+ else if(!lab&&!before.journey.completedDay&&state.journey.completedDay)celebrate('A home through low water','The family spent a low-water night fed, with food left. Your changes made this home work. Keep this creek, improve a hauling route, or explore for another crossing.');
  else if(!lab&&!before.journey.firstNight&&state.journey.firstNight)celebrate('A good first night','The family swam home and ate well. Food is left for tomorrow. Low water is still coming. Keep bringing food, or make the way home deeper.');
  mapDirty=true;persist();updateHud();
 }

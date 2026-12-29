@@ -34,9 +34,15 @@ export function familyActivity(s){
  const route=accessible?'The adult can swim home now.':'The adult stays by the bank. The way home is too shallow to swim.';
  return route+(mood==='hungry'?' The family needs more food before the next rest.':' There is food for the next family supper.');
 }
+function foundingText(s){
+ const sites=s.founding?.sites;if(!sites)return null;
+ if(s.founding.home)return {goal:'Settle into the new home. Keep its way in deep enough to swim.',hint:'Follow an unfamiliar bank. Try a new route or a new dam. Your new home stays safe while you explore.'};
+ if(Object.values(sites).some(p=>p.stage>0||p.dug))return {goal:'Finish the shelter. Then the family can move in.',hint:'The shelter you started needs wood, then mud. Deliver them at its site, then let the family move in.'};
+ return {goal:'The kit asks for room. Compare the two banks for a second home.',hint:'The kit asks for room. Visit the meadow bank and the deep bend to compare them. One needs a dam; the other needs digging.'};
+}
 export function journeyStatus(s){
- const j=s.journey||initialJourney(s);
- return {complete:!!j.completedDay,title:j.completedDay?'A home through low water':dry(s)?'The creek is low':'Low water is coming',forecast:dry(s)?j.normalWater===null?'Low water exposes more bank. Revisit your routes.':'The exposed band shows where the water used to reach.':s.day%6===3?'Water will fall after tonight.':'A dry spell is approaching. Rest at home when you are ready.',goal:j.completedDay?'Keep exploring and choose what to improve next.':'Help the family through a low-water night, with food left for tomorrow.'};
+  const j=s.journey||initialJourney(s);
+  return {complete:!!j.completedDay,title:j.completedDay?'A home through low water':dry(s)?'The creek is low':'Low water is coming',forecast:dry(s)?j.normalWater===null?'Low water exposes more bank. Revisit your routes.':'The exposed band shows where the water used to reach.':s.day%6===3?'Water will fall after tonight.':'A dry spell is approaching. Rest at home when you are ready.',goal:j.completedDay?foundingText(s)?.goal||'Keep exploring and choose what to improve next.':'Help the family through a low-water night, with food left for tomorrow.'};
 }
 export function journeyHint(s){
  const j=s.journey||initialJourney(s),family=familyOutlook(s);
@@ -45,7 +51,7 @@ export function journeyHint(s){
  if(!j.broughtHome)return 'Try bringing a leafy branch home. The nearby willow gives food and wood. Walk up to it and press E. Then come home.';
  if(dry(s)&&!family.accessible)return 'The water fell. The way home is too shallow to swim. Deepen it, or hold more water with a dam. Choose what helps your creek.';
  if(s.food<4)return 'Find food and bring it home. The family eats when you rest. Keep some food for tomorrow night.';
- if(j.completedDay)return 'Follow an unfamiliar bank. Try a new route or a new dam. Your home stays here while you explore.';
+  if(j.completedDay)return foundingText(s)?.hint||'Follow an unfamiliar bank. Try a new route or a new dam. Your home stays here while you explore.';
  if(!j.improvements.length)return 'Try another supply trip. Where does hauling feel hard? A channel, more water or a deeper way home can help.';
  return 'Rest at home to see what holds as the water changes. You can also explore or gather more food first.';
 }

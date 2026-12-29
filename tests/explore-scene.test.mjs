@@ -221,6 +221,47 @@ test('a reduced-motion preference change applies live: body bob stops and resume
  assert.equal(changes.length,1,'the scene subscribes once and reads the preference live');view.dispose();
 });
 
+async function foundingScene(){
+ let scene;
+ class Renderer{constructor(){this.domElement={};}setPixelRatio(){}setSize(){}render(s){scene=s;}dispose(){}}
+ const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
+ const code=(await readFile(new URL('../playtest/explore-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createExploreScene','function createExploreScene');
+ vm.runInContext(code,context);const view=context.createExploreScene({clientWidth:900,clientHeight:760,append(){}}),[meadow,bend]=rules.SITES;
+ const s={...habitat.freshHabitat({flexible:true,construction:true}),x:bend.x,z:bend.z+2};view.update(s,{yaw:0,distance:6.5,moving:false},16.667);
+ const kinds={};scene.traverse(o=>{if(o.userData?.kind)kinds[o.userData.kind]??=[],kinds[o.userData.kind].push(o);});
+ const site=id=>kinds['shelter-site'].find(o=>o.userData.site===id);
+ const part=(id,kind)=>{let found;site(id).traverse(o=>{if(o.userData.kind===kind)found=o;});return found;};
+ const tick=(state,time)=>view.update(state,{yaw:0,distance:6.5,moving:false},time);
+ return {view,meadow,bend,s,kinds,site,part,tick};
+}
+
+test('shelter sites follow the rules stage, and the family follows the occupied home',async()=>{
+ const {view,meadow,bend,s,kinds,site,part,tick}=await foundingScene();
+ assert.equal(kinds['shelter-site'].length,2,'both shelter sites exist in the scene');
+ assert.equal(site('bend').visible,true,'a nearby site is shown');assert.equal(part('bend','shelter-marker').visible,false,'nothing is marked before it is known');
+ let next=structuredClone(s);next.known.bend=true;tick(next,33);
+ assert.equal(part('bend','shelter-marker').visible,true,'a discovered site shows its marker');
+ next=structuredClone(next);next.founding.sites.bend.wood=4;next.founding.sites.bend.stage=1;tick(next,50);
+ assert.equal(part('bend','shelter-frame').visible,true,'stage 1 shows the framework');assert.equal(part('bend','shelter-shell').visible,false,'the shell waits for packing');
+ next=structuredClone(next);next.founding.sites.bend.stage=2;next.founding.home='bend';next.founding.movedDay=next.day;tick(next,66);
+ assert.equal(part('bend','shelter-shell').visible,true,'stage 2 shows the packed shelter');assert.equal(part('bend','shelter-flowers').visible,true,'a finished shelter shows its cosmetic reward');
+ assert.equal(site('bend').userData.occupied,true);
+ assert.equal(kinds['family-response'][0].userData.home,'bend','the family is drawn at the occupied home');
+ const adult=kinds['family-adult'][0];assert.ok(Math.hypot(adult.position.x-bend.x,adult.position.z-bend.z)<5,'the adult stays near the new home');
+ next=structuredClone(next);next.x=meadow.x;next.z=meadow.z+2;tick(next,83);
+ const kit=kinds['family-kit'][0];assert.equal(kit.userData.surveying,true,'the kit comes along to a surveyed site');assert.ok(Math.hypot(kit.position.x-meadow.x,kit.position.z-meadow.z)<3,'the kit stands beside the surveyed site');
+ assert.equal(site('meadow').userData.occupied,false);assert.equal(part('meadow','shelter-marker').visible,false,'an unknown site stays unmarked');
+ view.dispose();
+});
+
+test('digging the bend shows its entrance mouth at the approach',async()=>{
+ const {view,bend,s,kinds,tick}=await foundingScene();
+ const mouth=kinds['site-entrance'][0];assert.equal(mouth.visible,false,'no mouth before digging');
+ const dug=structuredClone(s);dug.founding.sites.bend.dug=1;tick(dug,33);
+ assert.equal(mouth.visible,true);assert.ok(Math.hypot(mouth.position.x-bend.approach.x,mouth.position.z-bend.approach.z)<.01,'the mouth sits on the dug approach');
+ view.dispose();
+});
+
 
 test('elevation cues follow actual excavation and water while dry-bank geometry stays fixed',async()=>{
  let scene;

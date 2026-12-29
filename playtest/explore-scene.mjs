@@ -1,6 +1,6 @@
 import {MUD_BANKS} from './construction-rules.mjs';
 import * as THREE from './vendor/three.module.js';
-import {BOUNDS,TREES,LODGE,LODGE_APPROACH,GROVE,LANDING,groundHeight,movementMode,cameraBoom,dampCamera,creekWater,waterLevel,CHANNELS} from './explore-rules.mjs?v=lodge-access-1';
+import {BOUNDS,TREES,LODGE,LODGE_APPROACH,GROVE,LANDING,groundHeight,movementMode,cameraBoom,dampCamera,creekWater,waterLevel,CHANNELS,SITES,activeHome} from './explore-rules.mjs?v=lodge-access-1';
 
 import {familyOutlook} from './journey-rules.mjs';
 import {CRESTS,damCenter} from './dam-placement.mjs';
@@ -91,6 +91,34 @@ export function createExploreScene(container){
  const branchPile=new THREE.Group();grove.add(branchPile);
  const storedPile=new THREE.Group();lodge.add(storedPile);
  const dropped=new THREE.Group();world.add(dropped);register(grove);register(lodge);
+ // Founding sites: a marker once known, then stakes, framework and a packed shelter that follows the rules stage.
+ const shelters=SITES.map(site=>{
+  const root=new THREE.Group();root.userData.kind='shelter-site';root.userData.site=site.id;root.position.set(site.x,groundHeight(site.x,site.z),site.z);world.add(root);
+  const marker=mesh(new THREE.ConeGeometry(.22,.6,6),'#d9a441',0,.3,1.6,root);marker.userData.kind='shelter-marker';
+  const stakes=new THREE.Group();stakes.userData.kind='shelter-stakes';root.add(stakes);
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;log([Math.cos(a)*.9,.15,Math.sin(a)*.9],[Math.cos(a)*.7,.9,Math.sin(a)*.7],.05,'#c4a878',stakes);}
+  const frame=new THREE.Group();frame.userData.kind='shelter-frame';root.add(frame);
+  for(let i=0;i<12;i++){const a=i*.52;log([Math.cos(a),.15,Math.sin(a)],[Math.cos(a+.3)*.3,1,Math.sin(a+.3)*.3],.065,'#9c7d4b',frame);}
+  const shell=new THREE.Group();shell.userData.kind='shelter-shell';root.add(shell);
+  const dome=mesh(new THREE.SphereGeometry(1.2,12,8),'#7a5a3f',0,.35,0,shell);dome.scale.set(1,.8,1);
+  for(let i=0;i<16;i++){const a=i*.9;log([Math.cos(a),.15,Math.sin(a)],[Math.cos(a+.7)*.3,1.1,Math.sin(a+.7)*.3],.065,'#9c7d4b',shell);}
+  register(shell);
+  const flowers=new THREE.Group();flowers.userData.kind='shelter-flowers';root.add(flowers);
+  for(const [fx,fz] of [[-1.4,1.2],[1.5,1.1],[.2,1.9]])mesh(new THREE.IcosahedronGeometry(.13,0),'#e9c46a',fx,groundHeight(site.x+fx,site.z+fz)-root.position.y+.12,fz,flowers);
+  return {site,root,marker,stakes,frame,shell,flowers};
+ });
+ const bendMouth=new THREE.Group();bendMouth.userData.kind='site-entrance';world.add(bendMouth);
+ const bendHole=mesh(new THREE.CircleGeometry(.26,20),'#302b21',.015,.15,0,bendMouth);bendHole.rotation.y=-Math.PI/2;bendHole.scale.y=.48;
+ const bendRim=mesh(new THREE.TorusGeometry(.28,.035,6,20),'#8b704c',0,.15,0,bendMouth);bendRim.rotation.y=-Math.PI/2;bendRim.scale.y=.48;
+ function updateShelters(s){
+  for(const entry of shelters){
+   const state=s.founding?.sites?.[entry.site.id];entry.root.visible=!!state&&Math.hypot(s.x-entry.site.x,s.z-entry.site.z)<20;
+   if(!state)continue;
+   entry.marker.visible=!!s.known[entry.site.id]&&state.stage===0;entry.stakes.visible=state.stage===0&&(state.wood>0||state.mud>0);entry.frame.visible=state.stage===1;entry.shell.visible=state.stage===2;entry.flowers.visible=state.stage===2;
+   entry.root.userData.stage=state.stage;entry.root.userData.occupied=s.founding.home===entry.site.id;entry.root.userData.dug=!!state.dug;
+  }
+  const bend=SITES.find(p=>p.dig);bendMouth.visible=!!s.founding?.sites?.[bend.id]?.dug;bendMouth.position.set(bend.approach.x,groundHeight(bend.approach.x,bend.approach.z,s),bend.approach.z);
+ }
  function branch(parent,y=0){log([-.65,y,0],[.65,y,.13],.065,'#bd9560',parent);log([.1,y,.08],[.5,y,.5],.04,'#a98049',parent);}
  // A distinct exposed root identifies the same landing from land and water.
  log([LANDING.x-.7,groundHeight(LANDING.x-.7,LANDING.z)+.1,LANDING.z],[LANDING.x+.8,.12,LANDING.z+.1],.09,'#d9c28c');
@@ -181,15 +209,21 @@ export function createExploreScene(container){
  log([0,-.8,6],[0,1.35,6],.045,'#b4a57c',waterMemory);
  const oldBand=mesh(new THREE.BoxGeometry(.65,.045,.1),'#f4dfad',0,0,6,waterMemory);
  function updateFamily(s,view,dt){
-  const near=Math.hypot(s.x-LODGE.x,s.z-LODGE.z)<16;family.visible=s.version===2&&!!s.journey&&near;
-  if(!family.visible){waterMemory.visible=false;return;}
+  const home=activeHome(s),dx=home.approach.x-home.x,dz=home.approach.z-home.z,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len;
+  const nearHome=Math.hypot(s.x-home.x,s.z-home.z)<16,visited=shelters.find(e=>e.site.id!==home.id&&Math.hypot(s.x-e.site.x,s.z-e.site.z)<3.2);
+  waterMemory.visible=s.journey?.normalWater!==null&&(s.day%6>=4||s.day%6===0)&&Math.hypot(s.x-LODGE.x,s.z-LODGE.z)<18;oldBand.position.y=s.journey?.normalWater??0;
+  family.visible=s.version===2&&!!s.journey&&(nearHome||!!visited);
+  if(!family.visible)return;
   if(view.active&&!reduced)familyClock+=dt;const mood=familyOutlook(s),t=(1-Math.cos(familyClock*.6))/2;
-  family.userData.mood=mood.mood;family.userData.route=mood.accessible?'water':'bank';
-  const x=mood.accessible?-6+t*3.8:-6+Math.sin(familyClock*.6)*.3,z=mood.accessible?4.6+t*1.4:4.6;
-  const swimming=movementMode(x,z,s)==='swimming';adult.position.set(x,swimming?(waterLevel(x,z,s)??0)-.1:groundHeight(x,z,s),z);adult.rotation.y=mood.accessible?Math.atan2(-3.8,-1.4)+(Math.sin(familyClock*.6)<0?Math.PI:0):Math.sin(familyClock*.3)*.4;
-  adult.getObjectByName('beaver-body').scale.y=swimming?.8:1;adult.getObjectByName('carried-food').visible=s.food>0&&t<.12;
-  const kx=-7.9+(mood.mood==='settled'?Math.sin(familyClock)*.3:0),kz=4.5;kit.position.set(kx,groundHeight(kx,kz,s),kz);kit.rotation.y=mood.mood==='hungry'?Math.PI:Math.sin(familyClock*.7)*.5;
-  waterMemory.visible=s.journey.normalWater!==null&&(s.day%6>=4||s.day%6===0);oldBand.position.y=s.journey.normalWater??0;
+  family.userData.mood=mood.mood;family.userData.route=mood.accessible?'water':'bank';family.userData.home=home.id;
+  adult.visible=nearHome;kit.visible=true;
+  if(nearHome){
+   const reach=mood.accessible?1.5+t*2.2:1.5+Math.sin(familyClock*.6)*.2,x=home.x+ux*reach,z=home.z+uz*reach;
+   const swimming=movementMode(x,z,s)==='swimming';adult.position.set(x,swimming?(waterLevel(x,z,s)??0)-.1:groundHeight(x,z,s),z);adult.rotation.y=mood.accessible?Math.atan2(-ux,-uz)+(Math.sin(familyClock*.6)<0?Math.PI:0):Math.sin(familyClock*.3)*.4;
+   adult.getObjectByName('beaver-body').scale.y=swimming?.8:1;adult.getObjectByName('carried-food').visible=s.food>0&&t<.12;
+  }
+  const kx=visited?visited.site.x+1.1:home.x-ux*.9+uz*1.4,kz=visited?visited.site.z+1.5:home.z-uz*.9-ux*1.4;kit.position.set(kx,groundHeight(kx,kz,s),kz);kit.rotation.y=mood.mood==='hungry'?Math.PI:visited?Math.atan2(-(s.x-kx),-(s.z-kz)):Math.sin(familyClock*.7)*.5;
+  kit.userData.surveying=!!visited;
  }
  let followHeight=null,followDistance=null;
  const ray=new THREE.Raycaster(),box=new THREE.Box3();
@@ -217,7 +251,7 @@ export function createExploreScene(container){
  }
  let lastTerrain='',lastTerrainShape='',lastInventory='',lastFallback=0,lastFrame=0;
  function landscape(s){
-  const shape=s.version===2?JSON.stringify([s.channels,s.entrance]):'original',hydrology=creekWater(s),key=shape+'|'+(hydrology?.key||'original');if(key===lastTerrain)return;lastTerrain=key;
+  const shape=s.version===2?JSON.stringify([s.channels,s.entrance,s.founding?.sites?.bend.dug||0]):'original',hydrology=creekWater(s),key=shape+'|'+(hydrology?.key||'original');if(key===lastTerrain)return;lastTerrain=key;
   const changed=shape!==lastTerrainShape;lastTerrainShape=shape;
   for(const bank of terrainBanks){
    const positions=bank.geometry.getAttribute('position'),colors=bank.geometry.getAttribute('color');
@@ -304,7 +338,7 @@ export function createExploreScene(container){
   followDistance=followDistance===null?view.distance:dampCamera(followDistance,view.distance,dt,8);
   const boom=cameraBoom(s,view.yaw,followDistance,followHeight);
   camera.position.set(boom.position.x,boom.position.y,boom.position.z);camera.lookAt(boom.target.x,boom.target.y,boom.target.z);camera.updateMatrixWorld();
-  updateFamily(s,view,dt);
+  updateFamily(s,view,dt);updateShelters(s);
   fadeScenery(s,dt);
   if(renderer)renderer.render(scene,camera);
   else if(time-lastFallback>120||view.force){compatibility(s);lastFallback=time;}
