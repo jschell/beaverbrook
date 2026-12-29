@@ -28,7 +28,7 @@ test('WebGL startup binds water controls and changes rendered meshes without spe
   render(scene){const surfaces=[];scene.traverse(o=>{if(o.isMesh&&o.material?.color?.getHexString()==='347e9a')surfaces.push({y:o.position.y,width:o.scale.x});});frames.push(surfaces);}
  }
  const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...water,document,window:{devicePixelRatio:1},structuredClone,Date,Blob,URL,setTimeout,ResizeObserver:class{constructor(callback){this.callback=callback;}observe(){this.callback();}}});
- const source=(await readFile(new URL('../playtest/app.mjs',import.meta.url),'utf8')).replace(/^import .*;\n/gm,'');
+ const source=(await readFile(new URL('../playtest/app.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'');
  assert.doesNotThrow(()=>vm.runInContext(source,context));
  const budget=()=>[get('work').textContent,get('supplies').textContent,get('step').textContent];
  const before=budget();

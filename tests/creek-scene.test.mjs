@@ -10,7 +10,7 @@ test('successful renderer startup draws the actual creek water meshes after dam 
  const overlay={querySelectorAll:()=>[]};
  class Renderer{constructor(){this.domElement={};}setPixelRatio(){}setSize(){}render(scene){const surfaces=[];scene.traverse(o=>{if(o.isMesh&&o.material?.color?.getHexString()==='3c88a2')surfaces.push(o.position.y);});frames.push(surfaces);scene.traverse(o=>{if(o.isMesh&&o.geometry.type==='BoxGeometry'&&o.geometry.parameters.width===.998&&o.position.x===3&&o.position.z===-4)beds.push(o.geometry.parameters.height);});}}
  const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,window:{devicePixelRatio:1,matchMedia:()=>({matches:true})},ResizeObserver:class{constructor(cb){this.cb=cb;}observe(){this.cb();}}});
- const code=(await readFile(new URL('../playtest/creek-scene.mjs',import.meta.url),'utf8')).replace(/^import .*;\n/gm,'').replace('export function createCreekScene','function createCreekScene');
+ const code=(await readFile(new URL('../playtest/creek-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createCreekScene','function createCreekScene');
  vm.runInContext(code,context);const view=context.createCreekScene(container,overlay,()=>{});const s=rules.initialCreek();view.update(s);assert.equal(frames.at(-1).length,13);
  s.sections=[2,2,2];view.update(s);const low=frames.at(-1);assert.equal(low.length,rules.waterState(s).wet.size);assert.ok(low.length>13);assert.ok(low.some(y=>y>1));
  s.raised=true;view.update(s);assert.ok(frames.at(-1).length>low.length);

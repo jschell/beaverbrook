@@ -8,7 +8,7 @@ test('completed lodge keeps controls, forecast and scene synchronized through re
  const elements=new Map(),el=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};let drawn;
  const seed=rules.initialScenario();seed.sections=[2,2,2];seed.lodge=2;seed.stock.lodge.wood=2;
  const context=vm.createContext({...rules,initialScenario:()=>structuredClone(seed),structuredClone,URLSearchParams,location:{search:''},document:{getElementById:el,createElement:()=>new Element(),querySelectorAll:()=>[]},createCreekScene:()=>({mode:'test',update:s=>drawn=structuredClone(s),animateDelivery:async()=>{}})});
- const src=(await readFile(new URL('../playtest/creek-app.mjs',import.meta.url),'utf8')).replace(/^import .*;\n/gm,'');vm.runInContext(src,context);
+ const src=(await readFile(new URL('../playtest/creek-app.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'');vm.runInContext(src,context);
  const find=(id,name)=>{const walk=e=>[e,...e.children.flatMap(walk)];const b=walk(el(id)).find(e=>e.textContent.startsWith(name));assert.ok(b,`${name} present`);assert.equal(b.disabled,false);return b;};
  assert.match(el('landscape-note').textContent,/Surface 2.05/);assert.match(el('dry-readout').textContent,/0.30/);
  await find('destinations','Lodge').onclick();await find('build-controls','Deepen lodge entrance').onclick();assert.match(el('dry-readout').textContent,/0.65/);assert.equal(drawn.deepEntrance,true);
@@ -22,7 +22,7 @@ test('channel controls preview without spending, update the scene, and undo dry-
  class Element{constructor(){this.textContent='';this.children=[];this.disabled=false;this.dataset={};}append(...xs){this.children.push(...xs);}replaceChildren(...xs){this.children=xs;}setAttribute(){}get text(){return this.textContent+this.children.map(x=>x.text).join('');}}
  const elements=new Map(),el=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};let drawn,options;
  const context=vm.createContext({...rules,structuredClone,URLSearchParams,location:{search:'?mode=channels'},document:{getElementById:el,createElement:()=>new Element(),querySelectorAll:()=>[]},createCreekScene:()=>({mode:'test',update:(s,o)=>{drawn=structuredClone(s);options=o;},animateDelivery:async()=>{}})});
- const src=(await readFile(new URL('../playtest/creek-app.mjs',import.meta.url),'utf8')).replace(/^import .*;\n/gm,'');vm.runInContext(src,context);
+ const src=(await readFile(new URL('../playtest/creek-app.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'');vm.runInContext(src,context);
  const find=(id,name)=>{const walk=e=>[e,...e.children.flatMap(walk)];const b=walk(el(id)).find(e=>e.textContent.startsWith(name));assert.ok(b,`${name} present`);assert.equal(b.disabled,false);return b;};
  assert.equal(drawn.demo,true);assert.match(el('channel-details').text,/2.9 → 2.3/);const initial=structuredClone(drawn);
  await find('channel-actions','Preview channel route').onclick();assert.deepEqual(drawn,initial);assert.equal(options.channelPreview,'east');
