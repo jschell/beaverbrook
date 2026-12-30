@@ -1,6 +1,7 @@
 import {buildSurvey} from './survey-view.mjs?v=survey-2';
 import {BOUNDS,groundHeight,creekWater,LODGE} from './explore-rules.mjs';
 import {makeDamPlan,previewDam,commitDam,extendDam,CRESTS} from './dam-placement.mjs';
+import {knownWater,baselineNote} from './knowledge-rules.mjs';
 export function createDamPlanner({getState,setState,notify,onToggle}){
  const el=id=>document.getElementById(id),canvas=el('dam-map'),ctx=canvas.getContext('2d');
  let open=false,preview=null,candidate=null,active='a';
@@ -11,17 +12,17 @@ export function createDamPlanner({getState,setState,notify,onToggle}){
  function point(prefix){return {x:value(prefix+'-x'),z:value(prefix+'-z')};}
  function draw(){
   const s=getState(),scale=canvas.width/48,w=canvas.width;ctx.fillStyle='#253f39';ctx.fillRect(0,0,w,w);
-  const actual=creekWater(s),future=preview?creekWater(preview.state):actual;
-  for(let z=-24;z<24;z++)for(let x=-24;x<24;x++){
-   const key=x+','+z;if(!s.explored[key])continue;
-   const a=actual.wet.get(key),b=future.wet.get(key),h=groundHeight(x+.5,z+.5,s);
+   const seen=knownWater(s),future=preview?creekWater(preview.state).wet:seen,level=(map,key)=>{const v=map.get(key);return v==null?undefined:v;};
+   for(let z=-24;z<24;z++)for(let x=-24;x<24;x++){
+    const key=x+','+z;if(!s.explored[key])continue;
+    const a=level(seen,key),b=level(future,key),h=groundHeight(x+.5,z+.5,s);
    ctx.fillStyle=b!==undefined&&(a===undefined||b>a+.02)?'#dfbd69':a!==undefined&&(b===undefined||b<a-.02)?'#bb8f6d':a!==undefined?'#5798a4':h>.9?'#9daa7c':'#b1b38a';ctx.fillRect((x+24)*scale,(z+24)*scale,scale+.3,scale+.3);
   }
   const surveying=el('dam-survey').checked;el('dam-survey-legend').hidden=!surveying;
   if(surveying){
    const survey=buildSurvey(s,preview?.state);el('dam-survey-legend').textContent=survey.summary;
    const stroke=(segments,color,width,dash)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.beginPath();for(const p of segments){ctx.moveTo((p.a.x+24)*scale,(p.a.z+24)*scale);ctx.lineTo((p.b.x+24)*scale,(p.b.z+24)*scale);}ctx.stroke();};
-   ctx.save();stroke(survey.contours,'#3c4833',1,[]);stroke(survey.actualShore,'#effaff',3,[]);stroke(survey.targetShore,'#683b12',2,[7,4]);ctx.setLineDash([]);
+   ctx.save();stroke(survey.contours,'#3c4833',1,[]);stroke(survey.knownShore,'#effaff',3,[]);stroke(survey.targetShore,'#683b12',2,[7,4]);ctx.setLineDash([]);
    const labelled=new Set(),labels=[];ctx.font='bold 16px system-ui';
    for(const p of survey.contours){if(labelled.has(p.height))continue;const x=((p.a.x+p.b.x)/2+24)*scale,z=((p.a.z+p.b.z)/2+24)*scale;if(x<18||x>w-30||z<15||z>w-15||labels.some(q=>Math.hypot(q.x-x,q.z-z)<46))continue;labelled.add(p.height);labels.push({x,z});ctx.fillStyle='#fbf7ea';ctx.fillRect(x-3,z-16,44,20);ctx.fillStyle='#233f32';ctx.fillText(p.height.toFixed(1),x,z);}
    ctx.restore();
@@ -46,7 +47,7 @@ export function createDamPlanner({getState,setState,notify,onToggle}){
   if(!existing){const result=makeDamPlan(s,point('dam-a'),point('dam-b'),value('dam-height'));error=result.error||'';candidate=result.dam||null;}
   const dam=existing||candidate;if(dam)preview=previewDam(s,dam);
   el('dam-commit').disabled=!candidate;
-  el('dam-preview-note').textContent=error||`${dam.sections.length} sections · ${preview.woodNeeded} more wood${s.construction?' + '+preview.mudNeeded+' mud':''} + ${preview.workNeeded} effort needed for target heights. Completed target preview: ${preview.newlyWet} newly wet cells, ${preview.deeper} deeper, ${preview.shallower} shallower cells.`+(preview.limited?' A lower escape route limits the target pond. Extend the span or inspect the banks.':'');
+  el('dam-preview-note').textContent=error||`${dam.sections.length} sections · ${preview.woodNeeded} more wood${s.construction?' + '+preview.mudNeeded+' mud':''} + ${preview.workNeeded} effort needed for target heights. Completed target preview: ${preview.newlyWet} newly wet cells, ${preview.deeper} deeper, ${preview.shallower} shallower cells${baselineNote(s)}.`+(preview.limited?' A lower escape route limits the target pond. Extend the span or inspect the banks.':'');
   el('dam-section-settings').replaceChildren();
   if(existing)existing.sections.forEach((p,i)=>{
    const row=document.createElement('label');row.textContent=`${i+1}: built ${p.level?CRESTS[p.level].toFixed(2):'gap'} · ${p.wood} wood${s.construction?' + '+p.mud+' mud · '+(p.frame>p.level?'unpacked frame':'packed crest'):''} here · target `;

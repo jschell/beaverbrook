@@ -2,6 +2,7 @@ import {prepareSection,remainingConstruction} from './construction-rules.mjs';
 import {groundHeight,creekWater} from './explore-rules.mjs';
 import {CRESTS,validPlacedDam} from './dam-water.mjs';
 import {flowProfile} from './flow-rules.mjs';
+import {knownWater} from './knowledge-rules.mjs';
 export {CRESTS};
 export function makeDamPlan(state,a,b,target=1){
  const point=p=>p&&[p.x,p.z].every(n=>Number.isInteger(n)&&Math.abs(n)<=18);
@@ -24,9 +25,8 @@ export function nearestDamSection(s){
 }
 export function previewDam(s,dam){
  const preview=structuredClone(s);preview.flexible=true;preview.placedDam=structuredClone(dam);for(const section of preview.placedDam.sections){section.level=section.target;if(s.construction)section.frame=section.target;}
- const actual=creekWater(s),future=creekWater(preview);let newlyWet=0,deeper=0,shallower=0;
- for(const [key,level]of future.wet){const old=actual.wet.get(key);if(old===undefined)newlyWet++;else if(level>old+.02)deeper++;}
- for(const [key,level]of actual.wet)if(!future.wet.has(key)||future.wet.get(key)<level-.02)shallower++;
+  const seen=knownWater(s),future=creekWater(preview);let newlyWet=0,deeper=0,shallower=0;
+  for(const [key,old] of seen){const level=future.wet.get(key);if(level===undefined){if(old!==null)shallower++;}else if(old===null)newlyWet++;else if(level>old+.02)deeper++;else if(level<old-.02)shallower++;}
  const first=dam.sections[0],last=dam.sections.at(-1),center={x:(first.a.x+last.b.x)/2,z:(first.a.z+last.b.z)/2};
  let probe=center,minBed=Infinity;for(let i=0;i<=80;i++){const p={x:first.a.x+(last.b.x-first.a.x)*i/80,z:first.a.z+(last.b.z-first.a.z)*i/80},bed=groundHeight(p.x,p.z,s);if(bed<minBed){minBed=bed;probe=p;}}
  const upstream=future.wet.get(Math.floor(probe.x)+','+Math.floor(probe.z-1));

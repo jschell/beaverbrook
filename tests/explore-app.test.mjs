@@ -11,32 +11,36 @@ import * as founding from '../playtest/founding-rules.mjs';
 import * as flow from '../playtest/flow-rules.mjs';
 import * as flood from '../playtest/flood-rules.mjs';
 import * as familyScenes from '../playtest/family-scenes.mjs';
+import * as knowledge from '../playtest/knowledge-rules.mjs';
 import {lodgeSection} from '../playtest/lodge-section.mjs';
 import {damWorkSites,nextDamWork} from '../playtest/dam-work.mjs';
 
 // Boot the real Creekside entrypoint against a fake document and storage.
 // It verifies restore, persistence and HUD wiring; no rendering or layout is tested.
 const KEY='beaverbrook-creekside-habitat-v2';
+let drawn=[];
 class Element{
- constructor(id){this.id=id;this.textContent='';this.hidden=false;this.disabled=false;this.open=false;this.dataset={};this.children=[];this.style={setProperty(){}};this.classList={toggle(){},add(){},remove(){}};}
- append(...xs){this.children.push(...xs);}replaceChildren(...xs){this.children=xs;}
- setAttribute(){}addEventListener(){}focus(){this.focused=true;}
- querySelector(){return new Element('child');}querySelectorAll(){return [];}
- getBoundingClientRect(){return {height:0,top:0,bottom:0,left:0,right:0,width:0};}
+  constructor(id){this.id=id;this.textContent='';this.hidden=false;this.disabled=false;this.open=false;this.dataset={};this.children=[];this.style={setProperty(){}};this.classList={toggle(){},add(){},remove(){}};this.width=576;}
+  append(...xs){this.children.push(...xs);}replaceChildren(...xs){this.children=xs;}
+  setAttribute(){}addEventListener(){}focus(){this.focused=true;}
+  querySelector(){return new Element('child');}querySelectorAll(){return [];}
+  getBoundingClientRect(){return {height:0,top:0,bottom:0,left:0,right:0,width:0};}
+  getContext(){return new Proxy({},{get:(target,name)=>name==='fillText'?text=>drawn.push(String(text)):()=>{}});}
 }
 async function boot({saved={},storage=true,search=''}={}){
- const nodes=new Map(),store=new Map(Object.entries(saved)),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
- const play=get('play');Object.defineProperty(play,'children',{get:()=>[...nodes.values()].filter(n=>n!==play)});
-  for(const id of ['restore-note','chapter-moment','map-panel','dam-planner','work-direction','work-help','face-new','drop','nearby','family-scene'])get(id).hidden=true;
- const memory={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,String(value))};
- const broken={getItem(){throw new Error('blocked');},setItem(){throw new Error('blocked');}};
-  const context=vm.createContext({...rules,...habitat,...journey,...placement,...construction,...founding,...flow,...flood,...familyScenes,lodgeSection,damWorkSites,nextDamWork,
-  createExploreScene:()=>({mode:'test',update(){},projectWorkSites:()=>[]}),createDamPlanner:()=>({toggle(){},previewState:null,open:false}),
-  document:{getElementById:get,createElement:()=>new Element('created'),addEventListener(){}},window:{addEventListener(){}},location:{search},URLSearchParams,structuredClone,
-  localStorage:storage?memory:broken,matchMedia:()=>({matches:false,addEventListener(){}}),ResizeObserver:class{observe(){}},requestAnimationFrame:()=>0,performance:{now:()=>0}});
- const source=(await readFile(new URL('../playtest/explore-app.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'');
- vm.runInContext(source,context);
- return {get,store};
+  drawn=[];
+  const nodes=new Map(),store=new Map(Object.entries(saved)),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
+  const play=get('play');Object.defineProperty(play,'children',{get:()=>[...nodes.values()].filter(n=>n!==play)});
+   for(const id of ['restore-note','chapter-moment','map-panel','dam-planner','work-direction','work-help','face-new','drop','nearby','family-scene'])get(id).hidden=true;
+  const memory={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,String(value))};
+  const broken={getItem(){throw new Error('blocked');},setItem(){throw new Error('blocked');}};
+   const context=vm.createContext({...rules,...habitat,...journey,...placement,...construction,...founding,...flow,...flood,...familyScenes,...knowledge,lodgeSection,damWorkSites,nextDamWork,
+   createExploreScene:()=>({mode:'test',update(){},projectWorkSites:()=>[]}),createDamPlanner:()=>({toggle(){},previewState:null,open:false}),
+   document:{getElementById:get,createElement:()=>new Element('created'),addEventListener(){}},window:{addEventListener(){}},location:{search},URLSearchParams,structuredClone,
+   localStorage:storage?memory:broken,matchMedia:()=>({matches:false,addEventListener(){}}),ResizeObserver:class{observe(){}},requestAnimationFrame:()=>0,performance:{now:()=>0}});
+  const source=(await readFile(new URL('../playtest/explore-app.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'');
+  vm.runInContext(source,context);
+  return {get,store,drawn:()=>drawn};
 }
 const button=(get,label)=>get('local-actions').children.find(b=>b.textContent.startsWith(label));
 function oneLoadFromHome(){
@@ -202,4 +206,20 @@ test('a wet chamber shows its scene beside the chamber indicator, and the placem
   ({get}=await boot({search:'?mode=dam-lab',saved:{'beaverbrook-dam-lab-v1':JSON.stringify(lab)}}));
   get('resume').onclick();button(get,'Store load at lodge').onclick();
   assert.equal(get('family-scene').hidden,true,'the placement lab has no family scenes');
+});
+
+test('the map stamps remembered water and supplies with an icon and words, and fresh ground carries none',async()=>{
+  const saved=JSON.parse(oneLoadFromHome());
+  let {get,drawn}=await boot({saved:{[KEY]:JSON.stringify(saved)}});
+  get('resume').onclick();get('map-button').onclick();
+  assert.equal(get('map-legend').textContent,'Lighter ground is seen now. Darker ground is remembered. Water has not changed since you saw it. '+Object.keys(saved.explored).length+' ground cells explored.');
+  assert.ok(drawn().includes('willow')&&drawn().some(t=>/^\d of 5 growth$/.test(t)),'a place seen today shows its stock without a stamp');
+  assert.equal(drawn().some(t=>t.includes('○')||t.includes('seen ')),false);
+  ({get,drawn}=await boot({saved:{[KEY]:JSON.stringify({...saved,day:2})}}));
+  get('resume').onclick();get('map-button').onclick();
+  assert.match(get('map-legend').textContent,/○ Hatched water is remembered: seen 1 day ago, and it may have changed\. \d+ ground cells explored\.$/);
+  assert.ok(drawn().includes('willow ○'),'a remembered place carries the icon');
+  assert.ok(drawn().some(t=>/^\d of 5 growth · seen 1 day ago$/.test(t)),'and its stock is stamped in words');
+  assert.ok(drawn().includes('Lodge')&&drawn().includes('You'));
+  get('close-map').onclick();assert.equal(get('map-panel').hidden,true);
 });

@@ -1,5 +1,8 @@
 # Willow Cove — playable opening
 
+> Remembered-conditions update (2026-12-30): [the map remembers](STALE-MAP.md) the water and supplies you last saw, stamped “seen N days ago” with a ○ where they may have changed; the dam planner and one nudge read the same memory, and arriving at a changed place says so once. The family, food and home indicators stay live.
+
+
 > Family-scenes update (2026-12-30): [authored family scenes](FAMILY-SCENES.md) comment on changes the rules already record — supper home, the way home swimmable, a new home, a wet or dry chamber, a low food pile, a hungry night — with an icon and a line in the HUD for 12 seconds and a short motion of the adult and kit. The indicators stay. Authored only; no player has seen one.
 
 

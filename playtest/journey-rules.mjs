@@ -2,6 +2,7 @@
 import {lodgeApproachDepth,waterLevel,activeHome} from './explore-rules.mjs';
 import {regimeOfDay,floodStep,cycleDay,weatherCycle,DRY_DAYS} from './flow-rules.mjs';
 import {floodForecast,floodStatus} from './flood-rules.mjs';
+import {staleRoutes} from './knowledge-rules.mjs';
 const dry=s=>regimeOfDay(s.day)==='dry',pulse=s=>regimeOfDay(s.day)==='flood';
 const improvements={build:'dam',dig:'channel',entrance:'entrance',customBuild:'new-dam'};
 export function initialJourney(s){
@@ -70,6 +71,10 @@ function pulseHint(s){
  if(f.regime==='dry'&&f.peakIn===2)return f.home==='lodge'?'High water rises tomorrow and peaks the day after. The lodge chamber stays dry.':'High water rises tomorrow and peaks the day after. Raise the chamber, or move the family back to the lodge.';
  return null;
 }
+function routeHint(s){
+  const now=regimeOfDay(s.day),route=staleRoutes(s).find(p=>regimeOfDay(p.record.day)!==now);
+  return route?'You last saw the '+route.name+' before the creek '+(now==='flood'?'rose':now==='dry'?'fell':'changed')+'. Check it again before you haul a load through it.':null;
+}
 export function journeyHint(s){
   const j=s.journey||initialJourney(s),family=familyOutlook(s);
   if(s.cargo?.mud)return 'Carry this mud to a dam framework and pack it. Or store it at home. Wood builds. Mud seals.';
@@ -78,6 +83,7 @@ export function journeyHint(s){
   if(dry(s)&&!family.accessible)return 'The water fell. The way home is too shallow to swim. Deepen it, or hold more water with a dam. Choose what helps your creek.';
   const warning=pulseHint(s);if(warning)return warning;
   if(s.food<4)return 'Find food and bring it home. The family eats when you rest. Keep some food for tomorrow night.';
+  const route=routeHint(s);if(route)return route;
   if(j.completedDay)return foundingText(s)?.hint||'Follow an unfamiliar bank. Try a new route or a new dam. Your home stays here while you explore.';
   if(!j.improvements.length)return 'Try another supply trip. Where does hauling feel hard? A channel, more water or a deeper way home can help.';
   return 'Rest at home to see what holds as the water changes. You can also explore or gather more food first.';

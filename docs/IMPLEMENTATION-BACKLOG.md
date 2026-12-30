@@ -86,6 +86,10 @@ Alongside it, tests that read module source (`creek-app`, `creek-scene`, `explor
 
 [#27](https://github.com/jschell/beaverbrook/issues/27) and [implementation record](../playtest/FAMILY-SCENES.md): engagement-roadmap phase 3. A fixed table in `family-scenes.mjs` maps a rules change to at most one authored scene; the first matching row of relief, wet chamber, dry chamber, new home, shortage, worry, supper or way home wins. Each scene has an icon, a text of sentences no longer than 12 words and a motion cue (follow, explore, high bank, wait, swim). The line shows in the HUD for 12 seconds beside the unchanged family and home indicators, and reduced motion skips the motion, never the text. Rules are unchanged and a scene changes no state. 171 tests and build pass on Node 24.24.0; every scene is reached through an action the rules accept. A headless Edge check drove a hungry store and a peak-day rest through real clicks on both the WebGL and compatibility renderers, 0 failures. Authored responses only, not family AI; nothing here is evidence that a child notices the scenes.
 
+## Remembered conditions
+
+[#28](https://github.com/jschell/beaverbrook/issues/28) and [implementation record](../playtest/STALE-MAP.md): engagement-roadmap phase 5, a bounded slice of #9. `knowledge-rules.mjs` records the water level last seen in each explored cell and the stock last seen at each known supply place, stamped with the game day and a water counter that moves only on rests and water-changing actions, so nothing ages while the player stands still. The map shows nearby ground as it is and remembered ground as last seen, hatched and stamped “○ … seen N days ago” where it may have changed; markers carry stock or swimmability with the same icon and words. The dam planner compares its target with the remembered water, names that baseline and draws the shoreline as last seen; the nudge points at a remembered cut seen before the creek changed. Arriving on foot refreshes the record and names a difference once. Safety indicators stay live and there is no occlusion. 182 tests and build pass on Node 24.24.0. A headless Edge check drove the legend, the nudge, the planner and a walk into a remembered place through real input on both renderers, 0 failures. Nothing here is evidence that a child reads the stamps.
+
 ## Status and maintenance
 
 - **Resolved — implemented:** the bounded request exists with code/test evidence. This does not establish enjoyment, biological accuracy or device performance.
@@ -100,7 +104,7 @@ For a change, update its issue, this index and its implementation record togethe
 
 Reviewed all 39 Markdown files in the current Beaverbrook tree (including repository guidance), the 11 relevant current source documents in Ideas-for-projects, the visible Beaverbrook conversation and retrieved prior-discussion summaries. The document inventory below accounts for every reviewed repository file. Source material is read-only; Ideas-for-projects was not changed. Repeated conversation prompts such as “continue” are grouped with the subject they advance rather than treated as separate features. Unavailable full conversation transcripts cannot be exhaustively certified; no missing evidence is assumed resolved.
 
-Current implementation evidence includes `playtest/explore-*.mjs`, `habitat-rules.mjs`, `journey-rules.mjs`, `dam-{placement,planner,water,work}.mjs`, earlier `creek-*`, `reach-*`, `patch-*`, and their tests. At the initial audit the recorded suite was 103 passing tests with a successful Pages deployment; the dated sections above record later counts, currently 171. Browser evidence used the compatibility renderer; native WebGL/phone and fresh-player claims remain open.
+Current implementation evidence includes `playtest/explore-*.mjs`, `habitat-rules.mjs`, `journey-rules.mjs`, `dam-{placement,planner,water,work}.mjs`, earlier `creek-*`, `reach-*`, `patch-*`, and their tests. At the initial audit the recorded suite was 103 passing tests with a successful Pages deployment; the dated sections above record later counts, currently 182. Browser evidence used the compatibility renderer; native WebGL/phone and fresh-player claims remain open.
 
 ## Actionable issue queue
 
@@ -114,7 +118,7 @@ Current implementation evidence includes `playtest/explore-*.mjs`, `habitat-rule
 | LOOP-01 | P1 / partial | [#6 Source choice and hauling](https://github.com/jschell/beaverbrook/issues/6) |
 | TEST-01 | P1 / unverified | [#7 Comprehension, pacing, recovery and strategic appeal](https://github.com/jschell/beaverbrook/issues/7) |
 | PROG-01 | P2 / open | [#8 Inherited home → founding → colony](https://github.com/jschell/beaverbrook/issues/8) |
-| FOG-01 | P2 / partial | [#9 Live, remembered and unknown information](https://github.com/jschell/beaverbrook/issues/9) |
+| FOG-01 | P2 / partial: remembered water and supplies implemented on the map, the planner and one hint; line of sight, home observation area and worker reports open | [#9 Live, remembered and unknown information](https://github.com/jschell/beaverbrook/issues/9) |
 | ECO-01 | P2 / partial | [#10 Regeneration, recruitment and succession](https://github.com/jschell/beaverbrook/issues/10) |
 | ANIMAL-01 | P3 / proposed | [#11 Consumers and ecology-driven encounters](https://github.com/jschell/beaverbrook/issues/11) |
 | SCEN-01 | P3 / proposed | [#12 Validated multi-solution scenario patterns](https://github.com/jschell/beaverbrook/issues/12) |
@@ -133,7 +137,7 @@ Current implementation evidence includes `playtest/explore-*.mjs`, `habitat-rule
 | ROADMAP-6 | P2 / implemented (staged amplitude, authored chamber rule); tuning, sound and player acceptance open | [#25 Add one telegraphed high-water pulse to the main mode](https://github.com/jschell/beaverbrook/issues/25) |
 | ROADMAP-2 | P2 / implemented; known weakness recorded, player value open | [#26 Recognize a home held through a full dry cycle](https://github.com/jschell/beaverbrook/issues/26) |
 | ROADMAP-3 | P2 / implemented (authored table, HUD line, motion); hint-lane shift and player acceptance open | [#27 Add authored family reactions to state changes](https://github.com/jschell/beaverbrook/issues/27) |
-| ROADMAP-5 | P3 / planned; demoted | [#28 Show last-observed water and supplies on the map](https://github.com/jschell/beaverbrook/issues/28) |
+| ROADMAP-5 | P3 / implemented as a bounded slice of #9; marker crowding, device and player acceptance open | [#28 Show last-observed water and supplies on the map](https://github.com/jschell/beaverbrook/issues/28) |
 
 Suggested execution order: reproduce #1; improve #2 and run #7/#15 alongside changes; select a bounded #6/#3/#4/#5 slice. #3 precedes cost/strength tuning; #5 must choose cosmetic interpolation versus actual storage before claiming filling physics. #8 establishes the integration boundary before porting #9/#10/#13. #11/#12 depend on supported ecology, information and outcome rules. #14 remains evaluation only at the user's request. From 2026-12-28 the [engagement roadmap](design/engagement-roadmap.md) sequences this work: UX triage (#23), the founding arc (#24), the flood pulse (#25), the dry-cycle hold (#26), family scenes (#27) and stale information (#28), with fresh-player (#7) and device (#15) validation interleaved rather than deferred.
 

@@ -1,5 +1,6 @@
 import {groundHeight,creekWater,LODGE_APPROACH} from './explore-rules.mjs?v=lodge-access-1';
 import {CRESTS} from './dam-water.mjs';
+import {knownWet,knowledgeSummary,ageRange} from './knowledge-rules.mjs';
 
 // Sample only known cells; split each half-unit square into triangles so saddle
 // cases have a deterministic contour without leaking unexplored topography.
@@ -30,10 +31,11 @@ export function traceShoreline(known,wet){
  return segments;
 }
 export function buildSurvey(state,targetState=null){
- const known=state.explored,actual=creekWater(state),target=targetState?creekWater(targetState):null;
- const contours=traceContours(known,(x,z)=>groundHeight(x,z,state),Array.from({length:15},(_,i)=>(i-2)*.5));
- const actualShore=traceShoreline(known,actual.wet),targetShore=target?traceShoreline(known,target.wet):[];
- const key=s=>{const v=creekWater(s).wet.get(Math.floor(LODGE_APPROACH.x)+','+Math.floor(LODGE_APPROACH.z));return v===undefined?'dry':v.toFixed(2);};
- const crest=state.dam?CRESTS[state.dam].toFixed(2):'leaky/open';
- return{contours,actualShore,targetShore,summary:`Contours: 0.50 height steps on explored ground. Solid shoreline: current water. Dashed shoreline: completed-target prediction${target?'':' unavailable until a valid span is selected'}. Family dam crest: ${crest}. Water at lodge approach: ${key(state)}${target?' → '+key(targetState)+' at completed target':''}. Heights are game units; no work or supplies are spent by surveying.`};
+  const known=state.explored,seen=knownWet(state),target=targetState?creekWater(targetState):null,sum=knowledgeSummary(state);
+  const contours=traceContours(known,(x,z)=>groundHeight(x,z,state),Array.from({length:15},(_,i)=>(i-2)*.5));
+  const knownShore=traceShoreline(known,seen),targetShore=target?traceShoreline(known,target.wet):[];
+  const key=s=>{const v=creekWater(s).wet.get(Math.floor(LODGE_APPROACH.x)+','+Math.floor(LODGE_APPROACH.z));return v===undefined?'dry':v.toFixed(2);};
+  const crest=state.dam?CRESTS[s.dam].toFixed(2):'leaky/open';
+  const memory=sum.stale?` Solid shoreline: water as you last saw it; ${sum.stale} remembered cells were seen ${ageRange(sum)}, so changes there are provisional.`:' Solid shoreline: current water.';
+  return{contours,knownShore,targetShore,stale:sum.stale>0,summary:`Contours: 0.50 height steps on explored ground.${memory} Dashed shoreline: completed-target prediction${target?'':' unavailable until a valid span is selected'}. Family dam crest: ${crest}. Water at lodge approach: ${key(state)}${target?' → '+key(targetState)+' at completed target':''}. Heights are game units; no work or supplies are spent by surveying.`};
 }

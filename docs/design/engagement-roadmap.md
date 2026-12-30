@@ -120,6 +120,8 @@ Demoted: in First Reach, scouting showed limited value, and to a child a wrong m
 - Recovery path: arriving updates the record and offers the feasible smaller action.
 - Verification: a changed-keys test for movement; previews, map and hints read the same knowledge view.
 
+Status: implemented 2026-12-30 as a bounded slice. See the [implementation record](../../playtest/STALE-MAP.md). Explored cells remember the water last seen and known places their stock, stamped with the game day and a water counter, so nothing ages while the player stands still. The map, the dam planner's preview and survey, and one nudge read that record; arriving on foot refreshes it and names a difference once. Safety indicators stay live and there is no line-of-sight occlusion. Nothing depletes a remembered supply except the player, so the smaller-action branch has no instance in play yet.
+
 ## Known weaknesses
 
 1. Motivation. "The kit needs room" is thin on its own. The plan relies on a named kit who asks and reacts, a stated benefit on each site card, and an immediate visible world response.

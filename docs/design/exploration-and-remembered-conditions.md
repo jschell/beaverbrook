@@ -2,6 +2,8 @@
 
 > Status audit (2026-11-11): this broader design remains proposed. Some bounded experiments now exist; see the [current discussion register](../IMPLEMENTATION-BACKLOG.md) before treating any part as implemented or scheduling work. Current experiment records govern their own rules.
 
+> 2026-12-30: a bounded slice of the remembered state exists in the main mode — last-seen water and supplies with a day stamp, read by the map, the dam planner and one hint ([record](../../playtest/STALE-MAP.md)). Observers, line of sight, home observation areas, worker reports and unknown frontiers remain proposals.
+
 Design proposal. Complements scenario-patterns-and-outcomes.md and vegetation-and-resource-succession.md. The current playtest exposes its authored map; this system is not implemented.
 
 ## Player rule

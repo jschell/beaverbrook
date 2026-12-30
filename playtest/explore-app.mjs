@@ -6,11 +6,12 @@ import {createDamPlanner} from './dam-planner.mjs?v=survey-2';
 import {CRESTS} from './dam-placement.mjs';
 import {createExploreScene} from './explore-scene.mjs?v=scenes-1';
 import {familyScene} from './family-scenes.mjs';
-import {BOUNDS,LODGE,CHANNELS,movementMode,groundHeight,waterDepth,activeHome,SITES} from './explore-rules.mjs';
+import {isLive,knownWater,waterRecord,waterSeen,placeKnowledge,mapLegend,arrivalNotes} from './knowledge-rules.mjs';
+import {BOUNDS,CHANNELS,movementMode,groundHeight,waterDepth,activeHome} from './explore-rules.mjs';
 import {siteStatus,siteCard} from './founding-rules.mjs';
 import {flowName,regimeOfDay} from './flow-rules.mjs';
 import {floodStatus} from './flood-rules.mjs';
-import {freshHabitat,freshDamLab,habitatMove,habitatOptions,primaryHabitatAction,habitatAction,restoreHabitat,PATCHES,DAM,localPlace,homeStatus,channelStatus,DAY_WORK} from './habitat-rules.mjs';
+import {freshHabitat,freshDamLab,habitatMove,habitatOptions,primaryHabitatAction,habitatAction,restoreHabitat,PATCHES,DAM,localPlace,homeStatus,channelStatus,DAY_WORK,knowledgePlaces} from './habitat-rules.mjs';
 
 const el=id=>document.getElementById(id),lab=new URLSearchParams(location.search).get('mode')==='dam-lab',saveKey=lab?'beaverbrook-dam-lab-v1':'beaverbrook-creekside-habitat-v2';
 const newRun=()=>lab?freshDamLab({construction:true}):freshHabitat({flexible:true,construction:true});
@@ -73,26 +74,35 @@ function updateWorkMarkers(){
  }
 }
 function drawMap(){
- const canvas=el('map'),ctx=canvas.getContext('2d'),size=canvas.width,scale=size/(BOUNDS*2);
- ctx.fillStyle='#253f39';ctx.fillRect(0,0,size,size);
- for(const cell of Object.keys(state.explored)){
-  const [x,z]=cell.split(',').map(Number),h=groundHeight(x+.5,z+.5,state),live=Math.hypot(x+.5-state.x,z+.5-state.z)<7;
-  ctx.fillStyle=waterDepth(x+.5,z+.5,state)>.02?(live?'#68a6af':'#446b70'):h>1.5?(live?'#86916c':'#53634e'):(live?'#b3bb8c':'#778465');
-  ctx.fillRect((x+BOUNDS)*scale,(z+BOUNDS)*scale,scale+.2,scale+.2);
+  const canvas=el('map'),ctx=canvas.getContext('2d'),size=canvas.width,scale=size/(BOUNDS*2),water=knownWater(state);
+  ctx.fillStyle='#253f39';ctx.fillRect(0,0,size,size);
+  // Nearby ground shows the creek as it is now; remembered ground shows the water last seen there, hatched when it may have changed.
+  for(const [cell,explored] of Object.entries(state.explored)){
+   if(!explored)continue;
+   const [x,z]=cell.split(',').map(Number),h=groundHeight(x+.5,z+.5,state),live=isLive(state,x+.5,z+.5),level=water.get(cell),rec=waterRecord(state,cell);
+   const wet=level!==null&&level!==undefined&&level-h>.02,stale=!live&&!!rec&&waterSeen(state,rec).stale,px=(x+BOUNDS)*scale,pz=(z+BOUNDS)*scale;
+   ctx.fillStyle=wet?(live?'#68a6af':'#446b70'):h>1.5?(live?'#86916c':'#53634e'):(live?'#b3bb8c':'#778465');
+   ctx.fillRect(px,pz,scale+.2,scale+.2);
+   if(wet&&stale){ctx.strokeStyle='#d5e4de';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px+scale*.72,pz+scale*.12);ctx.lineTo(px+scale*.12,pz+scale*.72);ctx.stroke();}
+  }
+  function mark(point,color,label,dx=10,dy=-10){const x=(point.x+BOUNDS)*scale,z=(point.z+BOUNDS)*scale;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,z,5,0,Math.PI*2);ctx.fill();ctx.font='bold 18px system-ui';ctx.fillText(label,x+dx,z+dy);}
+  function remembered(p,color,dx=10,dy=-10){
+   const k=placeKnowledge(state,p),x=(p.x+BOUNDS)*scale,z=(p.z+BOUNDS)*scale;
+   mark(p,color,p.name.replace('Bank ','').replace(' stand','')+(k.stale?' '+k.icon:''),dx,dy);
+   ctx.font='12px system-ui';ctx.fillStyle=k.stale?'#ffe6a8':'#eef0e0';ctx.fillText(k.status+(k.stale?' · '+k.text:''),x+dx,z+dy+16);
+  }
+   const home=activeHome(state),places=knowledgePlaces(state).filter(p=>state.known[p.id]);
+  mark(home,'#f4ddb1',home.id==='lodge'?'Lodge':'Home');for(const p of places)if(p.kind==='site'&&p.id!==home.id)remembered(p,'#e6d6a3');
+  mark(DAM,'#d6b585','Family dam');
+  if(state.placedDam)for(const p of state.placedDam.sections){ctx.strokeStyle=p.level?'#e6c191':'#d18970';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo((p.a.x+24)*scale,(p.a.z+24)*scale);ctx.lineTo((p.b.x+24)*scale,(p.b.z+24)*scale);ctx.stroke();}
+  for(const p of places)if(p.kind!=='site'&&p.kind!=='channel')remembered(p,p.unit==='mud'?'#bd9474':'#e6d6a3');
+  for(const p of places)if(p.kind==='channel')remembered(p,'#bde2e0',10,24);
+  for(const point of state.loose)if(Math.hypot(point.x-state.x,point.z-state.z)<7)mark(point,'#d9b080','Branch');
+  mark(state,'#ffffff','You');
+  ctx.strokeStyle='#fff';ctx.beginPath();const px=(state.x+BOUNDS)*scale,pz=(state.z+BOUNDS)*scale;ctx.moveTo(px,pz);ctx.lineTo(px+Math.sin(state.yaw)*12,pz-Math.cos(state.yaw)*12);ctx.stroke();
+  el('map-legend').textContent=mapLegend(state);
+  mapDirty=false;
  }
- function mark(point,color,label,dx=10,dy=-10){const x=(point.x+BOUNDS)*scale,z=(point.z+BOUNDS)*scale;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,z,5,0,Math.PI*2);ctx.fill();ctx.font='bold 18px system-ui';ctx.fillText(label,x+dx,z+dy);}
-  const home=activeHome(state);mark(home,'#f4ddb1',home.id==='lodge'?'Lodge':'Home');for(const p of SITES)if(state.known[p.id]&&p.id!==home.id)mark(p,'#e6d6a3',p.name);
- mark(DAM,'#d6b585','Family dam');
- if(state.placedDam)for(const p of state.placedDam.sections){ctx.strokeStyle=p.level?'#e6c191':'#d18970';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo((p.a.x+24)*scale,(p.a.z+24)*scale);ctx.lineTo((p.b.x+24)*scale,(p.b.z+24)*scale);ctx.stroke();}
- for(const p of PATCHES)if(state.known[p.id])mark(p,'#e6d6a3',p.name.replace('Bank ','').replace(' stand',''));
- for(const p of MUD_BANKS)if(state.known[p.id])mark(p,'#bd9474',p.name);
- for(const p of CHANNELS)if(state.known[p.id])mark(p,'#bde2e0',p.name,10,24);
- for(const point of state.loose)if(Math.hypot(point.x-state.x,point.z-state.z)<7)mark(point,'#d9b080','Branch');
- mark(state,'#ffffff','You');
- ctx.strokeStyle='#fff';ctx.beginPath();const px=(state.x+BOUNDS)*scale,pz=(state.z+BOUNDS)*scale;ctx.moveTo(px,pz);ctx.lineTo(px+Math.sin(state.yaw)*12,pz-Math.cos(state.yaw)*12);ctx.stroke();
- el('map-legend').textContent='Lighter ground is nearby. Darker ground is remembered. '+Object.keys(state.explored).length+' ground cells explored.';
- mapDirty=false;
-}
 let actionSignature='',lodgeSignature='';
 function updateHud(){
  const mode=movementMode(state.x,state.z,state),home=homeStatus(state),place=localPlace(state),family=familyOutlook(state),chapter=journeyStatus(state);
@@ -231,9 +241,10 @@ function frame(time){
    const steps=Math.max(1,Math.ceil(dt/.05));
    for(let step=0;step<steps;step++)state=habitatMove(state,{x:x*Math.cos(yaw)-forward*Math.sin(yaw),z:-x*Math.sin(yaw)-forward*Math.cos(yaw)},dt/steps);
    moving=Math.hypot(state.x-old.x,state.z-old.z)>.001;mapDirty=true;
-   const found=[...PATCHES,...CHANNELS,...MUD_BANKS].find(p=>!old.known[p.id]&&state.known[p.id]);
-   if(found)message(found.name+' is nearby. Approach to inspect its possibilities.');
-   else if(oldMode!=='swimming'&&movementMode(state.x,state.z,state)==='swimming'&&!state.known.swimming){state.known.swimming=true;message('You are swimming. Hauling is faster here than over land.');}
+    const found=[...PATCHES,...CHANNELS,...MUD_BANKS].find(p=>!old.known[p.id]&&state.known[p.id]),enteredPool=oldMode!=='swimming'&&movementMode(state.x,state.z,state)==='swimming'&&!state.known.swimming;
+    if(found)message(found.name+' is nearby. Approach to inspect its possibilities.');
+    else if(enteredPool){state.known.swimming=true;message('You are swimming. Hauling is faster here than over land.');}
+    else{const note=arrivalNotes(old,state,knowledgePlaces(state));if(note)message(note);}
   }
  }
  if(!lab&&state.journey.broughtHome&&time>messageExpires)el('hint-panel').hidden=true;

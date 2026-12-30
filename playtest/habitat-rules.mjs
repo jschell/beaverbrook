@@ -7,6 +7,7 @@ import {initialJourney,advanceJourney,validJourney} from './journey-rules.mjs';
 import {freshFounding,validFounding,siteDeposits,shelterObstacles,moveIssue,SHELTER_WOOD,SHELTER_MUD,SHELTER_WORK} from './founding-rules.mjs';
 import {regimeOfDay} from './flow-rules.mjs';
 import {floodStatus,RAISE_WOOD,RAISE_MUD,RAISE_WORK,WET_CHAMBER_EFFORT} from './flood-rules.mjs';
+import {freshKnowledge,observe,noteChange,initialKnowledge,cleanKnowledge,CHANGING_ACTIONS} from './knowledge-rules.mjs';
 export const DAM={id:'dam',name:'Family dam',x:0,z:10};
 export const PATCHES=[
  {id:'willow',name:'Bank willow',x:-7,z:0,max:5,kind:'shrub',description:'Close to home. Prune for a mixed load, or browse for food. Leave stems for faster regrowth.'},
@@ -15,12 +16,20 @@ export const PATCHES=[
 ];
 export const DAY_WORK=12;
 export function freshHabitat({flexible=false,lab=false,construction=false}={}){
- const s={...freshExplore(),version:2,flexible,lab,placedDam:null,day:1,effort:0,food:6,wood:0,dam:0,damWood:0,channels:{west:0,east:0},entrance:0,patches:Object.fromEntries(PATCHES.map(p=>[p.id,{stock:p.max,recovery:0}])),cargo:null,loose:[],ledger:{woodHarvested:0,foodHarvested:0,woodUsed:0,foodEaten:0},nights:0,shortage:false,history:[],founding:freshFounding()};
- s.journey=initialJourney(s);s.known.dam=true;for(const p of [...PATCHES,...CHANNELS])if(Math.hypot(s.x-p.x,s.z-p.z)<5.5)s.known[p.id]=true;return construction?enableConstruction(discover(s)):discover(s);
+  const s={...freshExplore(),version:2,flexible,lab,placedDam:null,day:1,effort:0,food:6,wood:0,dam:0,damWood:0,channels:{west:0,east:0},entrance:0,patches:Object.fromEntries(PATCHES.map(p=>[p.id,{stock:p.max,recovery:0}])),cargo:null,loose:[],ledger:{woodHarvested:0,foodHarvested:0,woodUsed:0,foodEaten:0},nights:0,shortage:false,history:[],founding:freshFounding(),knowledge:freshKnowledge()};
+  s.journey=initialJourney(s);s.known.dam=true;for(const p of [...PATCHES,...CHANNELS])if(Math.hypot(s.x-p.x,s.z-p.z)<5.5)s.known[p.id]=true;
+  const next=construction?enableConstruction(discover(s)):discover(s);observe(next,knowledgePlaces(next));return next;
 }
-export function weather(s){return regimeOfDay(s.day);}
-export function obstaclesFor(s){return [...OBSTACLES,...shelterObstacles(s)];}
-export function habitatMove(s,input,dt){const next=moveExplore(s,input,dt,obstaclesFor(s));for(const p of [...PATCHES,...CHANNELS,...SITES,...(s.construction?MUD_BANKS:[])])if(Math.hypot(next.x-p.x,next.z-p.z)<5.5)next.known[p.id]=true;return next;}
+export const weather=s=>regimeOfDay(s.day);
+export const obstaclesFor=s=>[...OBSTACLES,...shelterObstacles(s)];
+export function knowledgePlaces(s){
+  return [
+   ...PATCHES.map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,max:p.max,unit:'growth',stock:s.patches?.[p.id]?.stock??0})),
+   ...CHANNELS.map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,kind:'channel'})),
+   ...SITES.map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,approach:p.approach,kind:'site'})),
+   ...(s.construction?MUD_BANKS.map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,max:p.stock,unit:'mud',stock:s.mudBanks?.[p.id]??0})):[])];
+}
+export function habitatMove(s,input,dt){const next=moveExplore(s,input,dt,obstaclesFor(s));for(const p of [...PATCHES,...CHANNELS,...SITES,...(s.construction?MUD_BANKS:[])])if(Math.hypot(next.x-p.x,next.z-p.z)<5.5)next.known[p.id]=true;observe(next,knowledgePlaces(next));return next;}
 export function freshDamLab({construction=false}={}){
  const s=freshHabitat({flexible:true,lab:true});s.x=-5;s.z=-3;s.food=12;s.ledger.foodHarvested=6;
  for(let i=0;i<12;i++)s.loose.push({x:-5+(i%3)*.25,z:-2+Math.floor(i/3)*.15,wood:2,food:0});s.ledger.woodHarvested=24;
@@ -123,7 +132,7 @@ export function primaryHabitatAction(s){const options=habitatOptions(s),place=lo
 export function habitatAction(state,id){
  const available=habitatOptions(state).find(a=>a.id===id);
  if(!available?.enabled)return {state,message:available?.reason||'Move closer to a stand, lodge, dam or channel marker.'};
- const s=structuredClone(state),place=localPlace(s);s.effort+=available.cost;
+  const s=structuredClone(state),place=localPlace(s);s.effort+=available.cost;if(CHANGING_ACTIONS.includes(id))noteChange(s);
  let message='';
  if(id==='gatherMud'){const source=MUD_BANKS.find(p=>near(s,p,2.2)),amount=Math.min(2,s.mudBanks[source.id]);s.mudBanks[source.id]-=amount;s.cargo={wood:0,food:0,mud:amount};s.ledger.mudGathered+=amount;message='Sealing mud gathered. Carry it to a dam framework, or store it at home.';}
  if(id==='prune'||id==='browse'){
@@ -167,8 +176,9 @@ export function habitatAction(state,id){
    for(const p of PATCHES){const patch=s.patches[p.id],flooded=waterDepth(p.x,p.z,s)>.25;patch.recovery++;const gain=patch.stock>0?1:(patch.recovery>=3?1:0);if(!flooded){patch.stock=Math.min(p.max,patch.stock+gain);if(gain)patch.recovery=0;}}
    message=(!homeStatus(s).protected?'The shallow lodge approach costs 2 effort today. ':'')+(wet?'The chamber is wet. The family slept on the high bank; today costs '+WET_CHAMBER_EFFORT+' effort. The water falls in '+(floodStatus(s).normalIn===1?'a day':floodStatus(s).normalIn+' days')+'. ':'')+(s.shortage?'Food ran short: recovery uses 4 effort today. Bring food home before resting again to recover. ':'The family ate; you are rested. ')+(weather(s)==='flood'?'High water: check the chamber line before tomorrow.':weather(s)==='dry'?'Dry weather: shallow cuts may lose swimming depth.':'Normal flow: inspect regrowth and choose your next improvement.');
   }
- s.carrying=!!s.cargo;s.stored=s.wood;s.groveStock=s.patches.aspen.stock;
- s.journey=advanceJourney(state,s,id);
+  s.carrying=!!s.cargo;s.stored=s.wood;s.groveStock=s.patches.aspen.stock;
+  observe(s,knowledgePlaces(s));
+  s.journey=advanceJourney(state,s,id);
  s.history.push({day:s.day,action:id});if(s.history.length>40)s.history.shift();
  return {state:s,message};
 }
@@ -196,7 +206,8 @@ export function loadHabitat(text){
    }else if((s.cargo?.mud||0)||s.loose.some(p=>p.mud)||s.placedDam?.sections.some(p=>p.mud)||siteDeposits(s,'mud'))return null;
    if(s.founding!==undefined&&!validFounding(s.founding,s))return null;
    if(s.journey!==undefined&&!validJourney(s.journey,s))return null;
-  s.journey??=initialJourney(s);s.journey.firstNight??=null;s.journey.dryRun??=null;s.journey.holds??={};s.founding??=freshFounding();
+   s.journey??=initialJourney(s);s.journey.firstNight??=null;s.journey.dryRun??=null;s.journey.holds??={};s.founding??=freshFounding();
+   s.knowledge=cleanKnowledge(s.knowledge,s)||initialKnowledge(s,knowledgePlaces(s));
   s.carrying=!!s.cargo;s.stored=s.wood;s.groveStock=s.patches.aspen.stock;return s;
   }catch{return null;}
  }
