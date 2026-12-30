@@ -149,6 +149,7 @@ function interact(action){
  if(movedIn)celebrate('A new home','The family moved into the '+ (state.founding.home==='meadow'?'meadow bank':'deep bend')+' shelter. The old lodge keeps its stores. Rest here when you are ready for tomorrow.');
   else if(finishedShelter)celebrate('A shelter is finished','Packing is done. The family can move in once the way in is deep enough to swim.');
   else if(!lab&&regimeOfDay(before.day)==='flood'&&regimeOfDay(state.day)!=='flood'&&before.founding?.home&&!floodStatus(before).flooded)celebrate('Dry through high water','The water fell. The chamber stayed above the water, and the family is settled in their own home.');
+  else if(!lab&&Object.entries(state.journey?.holds||{}).some(([h,v])=>v.first===state.day&&before.journey?.holds?.[h]?.first!==state.day))celebrate('A home through the dry spell','Three low-water nights, fed, with a swimmable way home. This home holds through a dry spell. The next one can be held the same way.');
  else if(!lab&&!before.journey.completedDay&&state.journey.completedDay)celebrate('A home through low water','The family spent a low-water night fed, with food left. Your changes made this home work. Keep this creek, improve a hauling route, or explore for another crossing.');
  else if(!lab&&!before.journey.firstNight&&state.journey.firstNight)celebrate('A good first night','The family swam home and ate well. Food is left for tomorrow. Low water is still coming. Keep bringing food, or make the way home deeper.');
  mapDirty=true;persist();updateHud();

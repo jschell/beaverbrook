@@ -27,7 +27,7 @@ export function moveIssue(s,target,dayWork=12){
  if(s.founding.home===target)return 'The family already lives here.';
  if(target!=='lodge'&&s.founding.sites[target].stage!==2)return 'Finish the shelter before the family moves in.';
  if(homeDepth(s,target)<.32)return 'The way in is too shallow to swim. Deepen it or hold more water first.';
- if(s.founding.movedDay!==null&&cycleOfDay(s.day)===cycleOfDay(s.founding.movedDay)){const wait=(cycleOfDay(s.movedDay)+1)*MOVE_COOLDOWN_DAYS+1-s.day;return 'The family is settling in. They can move again in '+(wait===1?'a day':wait+' days')+'.';}
+ if(s.founding.movedDay!==null&&cycleOfDay(s.day)===cycleOfDay(s.founding.movedDay)){const wait=(cycleOfDay(s.founding.movedDay)+1)*MOVE_COOLDOWN_DAYS+1-s.day;return 'The family is settling in. They can move again in '+(wait===1?'a day':wait+' days')+'.';}
  if(s.effort>dayWork-MOVE_EFFORT)return 'The family is too tired to move today. Rest first.';
  return null;
 }

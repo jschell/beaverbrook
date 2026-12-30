@@ -196,7 +196,7 @@ export function loadHabitat(text){
    }else if((s.cargo?.mud||0)||s.loose.some(p=>p.mud)||s.placedDam?.sections.some(p=>p.mud)||siteDeposits(s,'mud'))return null;
    if(s.founding!==undefined&&!validFounding(s.founding,s))return null;
    if(s.journey!==undefined&&!validJourney(s.journey,s))return null;
-  s.journey??=initialJourney(s);s.journey.firstNight??=null;s.founding??=freshFounding();
+  s.journey??=initialJourney(s);s.journey.firstNight??=null;s.journey.dryRun??=null;s.journey.holds??={};s.founding??=freshFounding();
   s.carrying=!!s.cargo;s.stored=s.wood;s.groveStock=s.patches.aspen.stock;return s;
   }catch{return null;}
  }

@@ -82,7 +82,8 @@ test('the meadow plan: a new dam, a shelter, then the family moves in',()=>{
  s=rested(s,12);assert.equal(s.founding.home,'meadow');
  assert.equal(option(at(s,LODGE),'rest'),undefined,'the family no longer rests at the old lodge');
  assert.ok(option(beside(s,MEADOW),'rest'),'rest is offered at the occupied shelter');
- if(cycleOfDay(s.day)===cycleOfDay(s.founding.movedDay))assert.match(moveIssue(s,'lodge'),/settling in/,'moving back waits for the next weather cycle');
+ if(cycleOfDay(s.day)===cycleOfDay(s.founding.movedDay)){const wait=moveIssue(s,'lodge');assert.match(wait,/settling in\. They can move again in (a day|\d+ days)\./,'moving back waits for the next weather cycle, with the wait stated in days');assert.doesNotMatch(wait,/NaN/,'the wait is never NaN');}
+ assert.equal(moveIssue({...s,day:(cycleOfDay(s.founding.movedDay)+1)*6+1},'lodge')?.match(/settling/)||null,null,'the stated wait matches the day the move becomes legal');
  assert.equal(option(at(s,LODGE),'moveIn').enabled,false);
  if(s.wood){const kept=s.wood;s=act(at(s,LODGE),'takeWood');assert.equal(s.wood,kept-Math.min(2,kept),'lodge wood can still be withdrawn after the move');s=act(at(s,LODGE),'store');}
  assert.equal(s.founding.sites.meadow.stage,2,'the finished shelter stays finished');

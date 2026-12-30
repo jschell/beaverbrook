@@ -127,7 +127,8 @@ test('two witnessed strategies keep the family dry through the pulse, and an unp
  assert.ok(c.food>=2&&c.founding.home==='bend','the family keeps its home and its supper');
  c=rest(c);assert.equal(c.day,9);assert.equal(floodStatus(c).flooded,false);assert.equal(c.effort,0,'recovery needs no work once the water falls');
  assert.match(journeyFeedback({...c,day:8},c,'rest'),/Chambers dry out/);
- const rise=rest(through(founded(),6));assert.equal(rise.day,7);assert.match(journeyFeedback({...rise,day:6},rise,'rest'),/rising/,'the rise is announced as it happens');
+ const rise=rest(through(freshHabitat({flexible:true,construction:true}),6));assert.equal(rise.day,7);assert.match(journeyFeedback({...rise,day:6},rise,'rest'),/rising/,'the rise is announced as it happens');
+ const held=rest(through(founded(),6));assert.equal(held.day,7);assert.match(journeyFeedback({...held,day:6},held,'rest'),/held through three low-water nights/,'a hold completed on the same morning is announced before the rise');
  assert.notDeepEqual([a.founding.sites.bend.raised,a.founding.movedDay,a.founding.home],[b.founding.sites.bend.raised,b.founding.movedDay,b.founding.home],'the two strategies end in different states');
  assert.notDeepEqual([a.founding.sites.bend.raised,a.effort],[c.founding.sites.bend.raised,c.effort]);
 });

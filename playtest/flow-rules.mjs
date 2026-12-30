@@ -27,3 +27,4 @@ function firstDayWith(day,predicate){
 export function nextDryDay(day){return firstDayWith(day,d=>regimeOfDay(d)==='dry');}
 export function nextNormalDay(day){return firstDayWith(day+1,d=>regimeOfDay(d)==='normal');}
 export function peakDay(day){return Math.floor((day-1)/WEATHER_DAYS)*WEATHER_DAYS+WEATHER_DAYS;}
+export function weatherCycle(day){return Math.floor((day-1)/WEATHER_DAYS);}

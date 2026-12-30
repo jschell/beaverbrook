@@ -143,3 +143,30 @@ test('high water is named in the HUD, a wet chamber is explained, and a dry shel
  const saved=habitat.loadHabitat(store.get(KEY));assert.equal(saved.founding.sites.bend.raised,1);assert.equal(saved.founding.sites.bend.wood,0,'the raise spends its local wood');
  assert.match(get('message').textContent,/Chamber raised/);assert.equal(get('home-state').textContent,'High water · the chamber stays dry');
 });
+
+test('a home held through three low-water nights shows its card once, and repeats only as feedback',async()=>{
+ const lodge=(day,dryRun,holds)=>{
+  let s=habitat.freshHabitat({flexible:true,construction:true});
+  s.entrance=1;s.day=day;s.food=8;s.ledger.foodHarvested=2;s.journey={...s.journey,broughtHome:1,completedDay:day-DRY,firstNight:2,dryRun,holds};
+  s.x=rules.LODGE.x;s.z=4.4;
+  assert.ok(habitat.loadHabitat(JSON.stringify(s)),'the seeded lodge is a loadable save');return s;
+ };
+ const DRY=2;
+ let {get,store}=await boot({saved:{[KEY]:JSON.stringify(lodge(6,{cycle:0,home:'lodge',nights:2},{}))}});
+ get('resume').onclick();
+ assert.match(get('forecast').textContent,/^Night 2 of 3 held at this home\./,'the forecast shows the run');
+ button(get,'Rest until tomorrow').onclick();
+ assert.equal(get('moment-title').textContent,'A home through the dry spell');assert.match(get('moment-detail').textContent,/Three low-water nights/);
+ assert.match(get('message').textContent,/held through three low-water nights/);
+ assert.deepEqual(habitat.loadHabitat(store.get(KEY)).journey.holds,{lodge:{first:7,last:7,count:1}});
+ get('moment-close').onclick();
+ ({get,store}=await boot({saved:{[KEY]:JSON.stringify(lodge(14,{cycle:1,home:'lodge',nights:2},{lodge:{first:7,last:7,count:1}}))}}));
+ get('resume').onclick();
+ button(get,'Rest until tomorrow').onclick();
+ assert.equal(get('chapter-moment').hidden,true,'a repeat hold brings no card');
+ assert.match(get('message').textContent,/held through the dry spell again/,'a repeat hold is feedback only');
+ assert.deepEqual(habitat.loadHabitat(store.get(KEY)).journey.holds,{lodge:{first:7,last:15,count:2}});
+ ({get,store}=await boot({saved:{[KEY]:JSON.stringify(lodge(6,null,{}))}}));
+ get('resume').onclick();
+ assert.doesNotMatch(get('forecast').textContent,/held at this home/,'no run is shown when no night was held');
+});

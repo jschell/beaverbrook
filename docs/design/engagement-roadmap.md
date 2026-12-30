@@ -100,6 +100,8 @@ Kept by decision, placed after the flood so the flood beat can differ from the d
 
 Known weakness, recorded rather than resolved: dry flow is a constant −0.25 on days 4–6, so those nights test the same condition. Holding enough food and resting three times satisfies it. This phase is an authored scenario-pattern adaptation with no generator, and its acceptance depends on observing whether players find the repeat meaningful (#7, #12).
 
+Status: implemented 2026-12-29. See the [implementation record](../../playtest/DRY-HOLD.md). The hold is three fed low-water nights with a swimmable way home at one home; the forecast shows the run, the first hold at a home shows a card and repeats are feedback only. Two legal ways (the dug lodge entrance; the dug bend den) are witnessed through the rules. Because the hold completes on the pulse rise day, its message takes precedence over the rise message on that morning.
+
 ### Phase 3 — authored family reactions
 
 - Player decision: none new; feedback accompanies existing state.
