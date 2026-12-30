@@ -10,6 +10,7 @@ import * as construction from '../playtest/construction-rules.mjs';
 import * as founding from '../playtest/founding-rules.mjs';
 import * as flow from '../playtest/flow-rules.mjs';
 import * as flood from '../playtest/flood-rules.mjs';
+import * as familyScenes from '../playtest/family-scenes.mjs';
 import {lodgeSection} from '../playtest/lodge-section.mjs';
 import {damWorkSites,nextDamWork} from '../playtest/dam-work.mjs';
 
@@ -23,15 +24,15 @@ class Element{
  querySelector(){return new Element('child');}querySelectorAll(){return [];}
  getBoundingClientRect(){return {height:0,top:0,bottom:0,left:0,right:0,width:0};}
 }
-async function boot({saved={},storage=true}={}){
+async function boot({saved={},storage=true,search=''}={}){
  const nodes=new Map(),store=new Map(Object.entries(saved)),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
  const play=get('play');Object.defineProperty(play,'children',{get:()=>[...nodes.values()].filter(n=>n!==play)});
- for(const id of ['restore-note','chapter-moment','map-panel','dam-planner','work-direction','work-help','face-new','drop','nearby'])get(id).hidden=true;
+  for(const id of ['restore-note','chapter-moment','map-panel','dam-planner','work-direction','work-help','face-new','drop','nearby','family-scene'])get(id).hidden=true;
  const memory={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,String(value))};
  const broken={getItem(){throw new Error('blocked');},setItem(){throw new Error('blocked');}};
-  const context=vm.createContext({...rules,...habitat,...journey,...placement,...construction,...founding,...flow,...flood,lodgeSection,damWorkSites,nextDamWork,
+  const context=vm.createContext({...rules,...habitat,...journey,...placement,...construction,...founding,...flow,...flood,...familyScenes,lodgeSection,damWorkSites,nextDamWork,
   createExploreScene:()=>({mode:'test',update(){},projectWorkSites:()=>[]}),createDamPlanner:()=>({toggle(){},previewState:null,open:false}),
-  document:{getElementById:get,createElement:()=>new Element('created'),addEventListener(){}},window:{addEventListener(){}},location:{search:''},URLSearchParams,structuredClone,
+  document:{getElementById:get,createElement:()=>new Element('created'),addEventListener(){}},window:{addEventListener(){}},location:{search},URLSearchParams,structuredClone,
   localStorage:storage?memory:broken,matchMedia:()=>({matches:false,addEventListener(){}}),ResizeObserver:class{observe(){}},requestAnimationFrame:()=>0,performance:{now:()=>0}});
  const source=(await readFile(new URL('../playtest/explore-app.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'');
  vm.runInContext(source,context);
@@ -168,5 +169,37 @@ test('a home held through three low-water nights shows its card once, and repeat
  assert.deepEqual(habitat.loadHabitat(store.get(KEY)).journey.holds,{lodge:{first:7,last:15,count:2}});
  ({get,store}=await boot({saved:{[KEY]:JSON.stringify(lodge(6,null,{}))}}));
  get('resume').onclick();
- assert.doesNotMatch(get('forecast').textContent,/held at this home/,'no run is shown when no night was held');
+  assert.doesNotMatch(get('forecast').textContent,/held at this home/,'no run is shown when no night was held');
+});
+
+test('a family scene adds an icon line after a change and never replaces the indicators',async()=>{
+  const saved=JSON.parse(oneLoadFromHome());saved.food=1;saved.ledger.foodEaten=5;
+  const {get}=await boot({saved:{[KEY]:JSON.stringify(saved)}});
+  assert.equal(get('family-scene').hidden,true,'no scene before an action');
+  get('resume').onclick();
+  assert.match(get('family-state').textContent,/short of supper/);
+  button(get,'Store load').onclick();
+  const line=get('family-scene');
+  assert.equal(line.hidden,false);assert.equal(line.dataset.scene,'relief');assert.match(line.textContent,/^✦ Supper is back\. /);
+  assert.match(get('family-state').textContent,/can swim home and has food for supper/,'the food indicator still reports the rule');
+  assert.match(get('home-state').textContent,/^Way home is deep enough to swim/,'the safety indicator still reports the rule');
+  assert.ok(get('message').textContent&&!get('message').textContent.includes('Supper is back'),'feedback and scene are separate lines');
+  get('restart').onclick();
+  assert.equal(get('family-scene').hidden,true,'a new creek starts without a scene');
+});
+
+test('a wet chamber shows its scene beside the chamber indicator, and the placement lab shows none',async()=>{
+  const bend=rules.SITES[1],s=habitat.freshHabitat({flexible:true,construction:true});
+  s.ledger.woodHarvested=s.ledger.woodUsed=4;s.ledger.mudGathered=s.ledger.mudUsed=2;s.mudBanks.near-=2;
+  s.founding.sites.bend={dug:1,stage:2,wood:0,mud:0,raised:0};s.founding.home='bend';s.founding.movedDay=1;s.journey.broughtHome=1;s.day=7;s.x=bend.x;s.z=bend.z+2.2;
+  let {get}=await boot({saved:{[KEY]:JSON.stringify(s)}});
+  get('resume').onclick();assert.equal(get('family-scene').hidden,true);
+  button(get,'Rest until tomorrow').onclick();
+  assert.equal(get('family-scene').hidden,false);assert.match(get('family-scene').textContent,/^! Water reached the chamber\. /);
+  assert.equal(get('home-state').textContent,'Chamber wet · family on the high bank · today costs 2 effort','the chamber indicator is still shown');
+  assert.equal(get('family-state').dataset.mood,'flooded');assert.match(get('family-state').textContent,/chamber is wet/i);
+  const lab=habitat.freshDamLab({construction:true});lab.x=rules.LODGE.x;lab.z=4.4;lab.food=10;lab.cargo={wood:0,food:2};
+  ({get}=await boot({search:'?mode=dam-lab',saved:{'beaverbrook-dam-lab-v1':JSON.stringify(lab)}}));
+  get('resume').onclick();button(get,'Store load at lodge').onclick();
+  assert.equal(get('family-scene').hidden,true,'the placement lab has no family scenes');
 });

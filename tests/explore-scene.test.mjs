@@ -312,5 +312,75 @@ test('high water is drawn as a murkier, wider surface and returns to the normal 
  assert.ok(high.every(o=>o.material.color.getHexString()==='7b8f66'),'high water is tinted');assert.ok(high.length>count,'high water covers more tiles near the player');
  assert.ok(high.some(o=>Math.abs(o.position.y-1.22)<1e-6||Math.abs(o.position.y-1.1)<1e-6),'tiles sit at the staged peak');
  view.update({...s,day:9},{yaw:0,distance:6.5},50);
- assert.equal(tiles().length,count);assert.ok(tiles().every(o=>o.material.color.getHexString()==='448f9f'),'the color returns with normal flow');view.dispose();
+  assert.equal(tiles().length,count);assert.ok(tiles().every(o=>o.material.color.getHexString()==='448f9f'),'the color returns with normal flow');view.dispose();
+});
+
+async function familySceneView(reduce){
+  let scene;
+  class Renderer{constructor(){this.domElement={};}setPixelRatio(){}setSize(){}render(s){scene=s;}dispose(){}}
+  const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,...flow,devicePixelRatio:1,window:{matchMedia:()=>({matches:reduce})},ResizeObserver:class{observe(){}}});
+  const code=(await readFile(new URL('../playtest/explore-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createExploreScene','function createExploreScene');
+  vm.runInContext(code,context);const view=context.createExploreScene({clientWidth:900,clientHeight:760,append(){}}),kinds={};
+  view.update(habitat.freshHabitat({flexible:true,construction:true}),{yaw:0,distance:6.5},16.667);
+  scene.traverse(o=>{if(o.userData?.kind)kinds[o.userData.kind]??=[],kinds[o.userData.kind].push(o);});
+  return {view,family:kinds['family-response'][0],adult:kinds['family-adult'][0],kit:kinds['family-kit'][0]};
+}
+const HOME_STATE=()=>({...habitat.freshHabitat({flexible:true,construction:true}),x:rules.LODGE.x,z:4.4}),FOLLOW={id:'supper',icon:'✦',text:'Food is home.',motion:'follow',seconds:12};
+
+test('a follow scene brings the kit to the player, afloat in deep water, and ends without a trace',async()=>{
+  const {view,family,adult,kit}=await familySceneView(false),home=HOME_STATE(),away={...home,x:7,z:-4,yaw:1.2};
+  assert.ok(Math.hypot(away.x-rules.LODGE.x,away.z-rules.LODGE.z)>16,'the player is far from home');
+  view.update(home,{yaw:0,distance:6.5,active:true,scene:FOLLOW},100);assert.equal(family.userData.scene,'supper');
+  view.update(away,{yaw:0,distance:6.5,active:true,scene:FOLLOW},200);
+  assert.equal(family.visible,true,'the family stays on screen away from home during the scene');assert.equal(adult.visible,false,'only the kit comes along');
+  const gap=Math.hypot(kit.position.x-away.x,kit.position.z-away.z);
+  assert.ok(gap>1.1&&gap<1.3,'the kit trots beside the player ('+gap.toFixed(2)+' units)');
+  assert.ok(Math.abs(kit.position.x-away.x-Math.cos(away.yaw)*1.1+Math.sin(away.yaw)*.6)<1e-9&&Math.abs(kit.position.z-away.z-Math.sin(away.yaw)*1.1-Math.cos(away.yaw)*.6)<1e-9,'at the player\'s right hand');
+  assert.equal(kit.rotation.y,Math.atan2(-(away.x-kit.position.x),-(away.z-kit.position.z)),'a still player is looked at');
+  view.update(away,{yaw:0,distance:6.5,active:true,moving:true,scene:FOLLOW},300);assert.equal(kit.rotation.y,-away.yaw,'a moving player sets the heading');
+  const deep={...home,x:0,z:6};
+  view.update(deep,{yaw:0,distance:6.5,active:true,scene:FOLLOW},400);
+  assert.equal(rules.movementMode(kit.position.x,kit.position.z,deep),'swimming','the kit\'s place is deep water');
+  assert.ok(Math.abs(kit.position.y-(rules.waterLevel(kit.position.x,kit.position.z,deep)-.1))<1e-9,'the kit floats instead of walking the bed');assert.equal(kit.getObjectByName('beaver-body').scale.y,.8);
+  view.update(deep,{yaw:0,distance:6.5,active:true},500);
+  assert.equal(family.userData.scene,null,'the scene cue is dropped');assert.equal(kit.getObjectByName('beaver-body').scale.y,1);
+  view.update(away,{yaw:0,distance:6.5,active:true},600);assert.equal(family.visible,false,'away from home and without a scene the family is not drawn');view.dispose();
+});
+
+test('reduced motion keeps the family still while a scene is shown',async()=>{
+  const {view,adult,kit}=await familySceneView(true),kitBefore=kit.position.clone(),adultBefore=adult.position.clone();
+  for(const [i,s] of [HOME_STATE(),{...HOME_STATE(),x:7,z:-4,yaw:1.2}].entries()){
+    view.update(s,{yaw:0,distance:6.5,active:true,moving:true,scene:FOLLOW},100+i*100);
+    assert.ok(kit.position.equals(kitBefore),'the kit keeps its place under a follow cue');
+  }
+  assert.ok(adult.position.equals(adultBefore),'the adult keeps its place');
+  for(const motion of ['explore','swim','highBank','wait'])view.update(HOME_STATE(),{yaw:0,distance:6.5,active:true,scene:{...FOLLOW,id:'newHome',motion}},300);
+  assert.ok(kit.position.equals(kitBefore)&&adult.position.equals(adultBefore),'no cue moves the family');view.dispose();
+});
+
+test('the new-home and wet-chamber cues circle the shelter and wait on the bank',async()=>{
+  const {view,family,adult,kit}=await familySceneView(false),home=HOME_STATE(),explore={...FOLLOW,id:'newHome',motion:'explore'};
+  const radius=()=>Math.hypot(kit.position.x-rules.LODGE.x,kit.position.z-rules.LODGE.z);
+  view.update(home,{yaw:0,distance:6.5,active:true,scene:explore},100);
+  assert.ok(Math.abs(radius()-1.6)<1e-9,'the kit circles the shelter clear of its shell');
+  const first=kit.position.clone(),heading=[-Math.sin(kit.rotation.y),-Math.cos(kit.rotation.y)];
+  view.update(home,{yaw:0,distance:6.5,active:true,scene:explore},200);
+  const moved=kit.position.clone().sub(first);
+  assert.ok(Math.hypot(moved.x,moved.z)>.05&&Math.abs(radius()-1.6)<1e-9,'the kit travels around the shelter');
+  assert.ok(Math.abs(moved.x*heading[0]+moved.z*heading[1])/Math.hypot(moved.x,moved.z)>.99,'facing the way it travels');
+  const den=habitat.freshHabitat({flexible:true,construction:true}),bend=rules.SITES[1];
+  den.ledger.woodHarvested=den.ledger.woodUsed=4;den.ledger.mudGathered=den.ledger.mudUsed=2;den.mudBanks.near-=2;
+  den.founding.sites.bend={dug:1,stage:2,wood:0,mud:0,raised:0};den.founding.home='bend';den.founding.movedDay=1;den.journey.broughtHome=1;den.day=8;den.x=bend.x;den.z=bend.z+2.2;
+  assert.equal(journey.familyOutlook(den).mood,'flooded','the den chamber is wet on the peak day');
+  const homeGap=Math.hypot(bend.x-bend.approach.x,bend.z-bend.approach.z);
+  view.update(den,{yaw:0,distance:6.5,active:true,scene:{...FOLLOW,id:'wetChamber',motion:'highBank'}},300);
+  assert.equal(family.userData.home,'bend');assert.equal(adult.visible,true);
+  for(const beaver of [adult,kit]){
+    assert.ok(Math.hypot(beaver.position.x-bend.approach.x,beaver.position.z-bend.approach.z)>homeGap,'the family waits farther from the creek than the chamber');
+    assert.equal(beaver.position.y,rules.groundHeight(beaver.position.x,beaver.position.z,den),'on the bank instead of swimming');
+  }
+  view.update(den,{yaw:0,distance:6.5,active:true,scene:{...FOLLOW,id:'worry',motion:'wait'}},400);
+  assert.equal(adult.position.y,rules.groundHeight(adult.position.x,adult.position.z,den),'the wait cue keeps the adult out of the water');
+  view.update(den,{yaw:0,distance:6.5,active:true},500);
+  assert.equal(adult.position.y,rules.waterLevel(adult.position.x,adult.position.z,den)-.1,'without a cue the adult swims on the flooded approach');view.dispose();
 });

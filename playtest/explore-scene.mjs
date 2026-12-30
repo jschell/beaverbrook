@@ -213,18 +213,26 @@ export function createExploreScene(container){
   const home=activeHome(s),dx=home.approach.x-home.x,dz=home.approach.z-home.z,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len;
   const nearHome=Math.hypot(s.x-home.x,s.z-home.z)<16,visited=shelters.find(e=>e.site.id!==home.id&&Math.hypot(s.x-e.site.x,s.z-e.site.z)<3.2);
    waterMemory.visible=s.journey?.normalWater!==null&&regimeOfDay(s.day)==='dry'&&Math.hypot(s.x-LODGE.x,s.z-LODGE.z)<18;oldBand.position.y=s.journey?.normalWater??0;
-  family.visible=s.version===2&&!!s.journey&&(nearHome||!!visited);
+  family.visible=s.version===2&&!!s.journey&&(nearHome||!!visited||view.scene?.motion==='follow');
   if(!family.visible)return;
-  if(view.active&&!reduced)familyClock+=dt;const mood=familyOutlook(s),t=(1-Math.cos(familyClock*.6))/2;
-  family.userData.mood=mood.mood;family.userData.route=mood.accessible?'water':'bank';family.userData.home=home.id;
+  // An authored scene cue moves the family for its duration; reduced motion skips the motion, never the text.
+  const cue=reduced?null:view.scene?.motion||null;
+  if(view.active&&!reduced)familyClock+=dt;const mood=familyOutlook(s),t=(1-Math.cos(familyClock*(cue==='swim'?1.2:.6)))/2;
+  family.userData.mood=mood.mood;family.userData.route=mood.accessible?'water':'bank';family.userData.home=home.id;family.userData.scene=cue?view.scene.id:null;
+  const swim=mood.accessible&&cue!=='wait'&&cue!=='highBank',reach=cue==='highBank'?-1.6:cue==='explore'?1.5:swim?1.5+t*(cue==='swim'?3:2.2):1.5+Math.sin(familyClock*.6)*.2,x=home.x+ux*reach,z=home.z+uz*reach;
   adult.visible=nearHome;kit.visible=true;
   if(nearHome){
-   const reach=mood.accessible?1.5+t*2.2:1.5+Math.sin(familyClock*.6)*.2,x=home.x+ux*reach,z=home.z+uz*reach;
-   const swimming=movementMode(x,z,s)==='swimming';adult.position.set(x,swimming?(waterLevel(x,z,s)??0)-.1:groundHeight(x,z,s),z);adult.rotation.y=mood.accessible?Math.atan2(-ux,-uz)+(Math.sin(familyClock*.6)<0?Math.PI:0):Math.sin(familyClock*.3)*.4;
+   const swimming=swim&&movementMode(x,z,s)==='swimming';adult.position.set(x,swimming?(waterLevel(x,z,s)??0)-.1:groundHeight(x,z,s),z);adult.rotation.y=swim?Math.atan2(-ux,-uz)+(Math.sin(familyClock*.6)<0?Math.PI:0):Math.sin(familyClock*.3)*.4;
    adult.getObjectByName('beaver-body').scale.y=swimming?.8:1;adult.getObjectByName('carried-food').visible=s.food>0&&t<.12;
   }
-  const kx=visited?visited.site.x+1.1:home.x-ux*.9+uz*1.4,kz=visited?visited.site.z+1.5:home.z-uz*.9-ux*1.4;kit.position.set(kx,groundHeight(kx,kz,s),kz);kit.rotation.y=mood.mood==='hungry'?Math.PI:visited?Math.atan2(-(s.x-kx),-(s.z-kz)):Math.sin(familyClock*.7)*.5;
-  kit.userData.surveying=!!visited;
+  let kx=home.x-ux*.9+uz*1.4,kz=home.z-uz*.9-ux*1.4,turn=Math.sin(familyClock*.7)*.5;
+  if(visited){kx=visited.site.x+1.1;kz=visited.site.z+1.5;turn=Math.atan2(-(s.x-kx),-(s.z-kz));}
+   if(cue==='follow'){kx=s.x+Math.cos(s.yaw)*1.1-Math.sin(s.yaw)*.6;kz=s.z+Math.sin(s.yaw)*1.1+Math.cos(s.yaw)*.6;turn=view.moving?-s.yaw:Math.atan2(-(s.x-kx),-(s.z-kz));}
+   else if(cue==='explore'){kx=home.x+Math.cos(familyClock*1.5)*1.6;kz=home.z+Math.sin(familyClock*1.5)*1.6;turn=Math.PI-familyClock*1.5;}
+   else if(cue==='highBank'){kx=home.x-ux*1.6-uz*1.2;kz=home.z-uz*1.6+ux*1.2;}
+   const afloat=movementMode(kx,kz,s)==='swimming';
+   kit.position.set(kx,afloat?(waterLevel(kx,kz,s)??0)-.1:groundHeight(kx,kz,s),kz);kit.rotation.y=mood.mood==='hungry'&&!cue?Math.PI:turn;kit.getObjectByName('beaver-body').scale.y=afloat?.8:1;
+  kit.userData.surveying=!!visited&&cue!=='follow';
  }
  let followHeight=null,followDistance=null;
  const ray=new THREE.Raycaster(),box=new THREE.Box3();

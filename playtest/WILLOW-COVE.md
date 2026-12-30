@@ -1,5 +1,8 @@
 # Willow Cove — playable opening
 
+> Family-scenes update (2026-12-30): [authored family scenes](FAMILY-SCENES.md) comment on changes the rules already record — supper home, the way home swimmable, a new home, a wet or dry chamber, a low food pile, a hungry night — with an icon and a line in the HUD for 12 seconds and a short motion of the adult and kit. The indicators stay. Authored only; no player has seen one.
+
+
 > Dry-spell update (2026-12-29): [the dry-cycle hold](DRY-HOLD.md) counts three low-water nights that were fed, with food left, behind a swimmable way home at one home; the forecast shows the run and the first hold at a home shows a small card. See the new record for evidence and limits.
 
 > High-water update (2026-12-29): [the high-water pulse](FLOOD-PULSE.md) makes the weather pattern 8 days: after the three low-water days the creek rises for two days, falls overnight, and a finished shelter's chamber must be raised or the family must wait out the peak at the lodge. Numbers are first guesses; nothing is destroyed.

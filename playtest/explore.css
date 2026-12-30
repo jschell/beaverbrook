@@ -74,5 +74,6 @@ footer{padding:8px var(--edge);padding-bottom:max(8px,env(safe-area-inset-bottom
 #nearby #place-story,#chapter-moment p{font-size:13px}
 #home-panel>summary small{color:#285342;font-weight:600}
 
+#creek-hud #family-scene{flex:0 0 auto;margin:0;padding:8px 12px;background:#fcf9ebf2;border-left:4px solid #5b7c49;border-radius:8px;font-weight:600;color:#285342;overflow-wrap:anywhere}
 #place-story .card-line{display:block;margin:0 0 6px}
 #place-story .card-line:last-child{margin-bottom:0}

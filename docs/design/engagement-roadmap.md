@@ -109,6 +109,8 @@ Status: implemented 2026-12-29. See the [implementation record](../../playtest/D
 - Recovery path: not applicable; scenes change no state.
 - Verification: a state-to-scene table tested against rules state; motion skips under reduced motion.
 
+Status: implemented 2026-12-30. See the [implementation record](../../playtest/FAMILY-SCENES.md). Eight scenes, chosen by a fixed table from changes the rules already record; each shows an icon and a text line in the HUD for 12 seconds beside the unchanged indicators, with a small authored motion of the existing adult and kit. The texts, the 12-second life and the cue set are first guesses.
+
 ### Phase 5 — bounded stale information
 
 Demoted: in First Reach, scouting showed limited value, and to a child a wrong map reads as a bug.

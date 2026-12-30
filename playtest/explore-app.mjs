@@ -4,7 +4,8 @@ import {familyOutlook,familyActivity,journeyStatus,journeyHint,journeyFeedback} 
 import {damWorkSites,nextDamWork} from './dam-work.mjs';
 import {createDamPlanner} from './dam-planner.mjs?v=survey-2';
 import {CRESTS} from './dam-placement.mjs';
-import {createExploreScene} from './explore-scene.mjs?v=flood-1';
+import {createExploreScene} from './explore-scene.mjs?v=scenes-1';
+import {familyScene} from './family-scenes.mjs';
 import {BOUNDS,LODGE,CHANNELS,movementMode,groundHeight,waterDepth,activeHome,SITES} from './explore-rules.mjs';
 import {siteStatus,siteCard} from './founding-rules.mjs';
 import {flowName,regimeOfDay} from './flow-rules.mjs';
@@ -23,6 +24,8 @@ let messageExpires=Infinity;
 let selectedWork=null,workSites=[],markerButtons=new Map();
 let planning=false,paused=true,mapOpen=false,yaw=0,distance=6.5,lastTime=0,lastSave=0,lastHud=0,mapDirty=true;
 let stick={x:0,y:0},stickPointer=null,lookPointer=null,lookStart=null,lookDirection=0;
+// An authored family scene comments on one rules change; it never replaces the indicators.
+let activeScene=null,sceneUntil=0;
 // Use actual panel/control heights so browser chrome, wrapping and rotation do
 // not put help underneath the touch controls. User disclosure choices survive resize.
 const compactLayout=matchMedia('(max-width: 950px), (max-height: 720px)');
@@ -152,14 +155,15 @@ function interact(action){
   else if(!lab&&Object.entries(state.journey?.holds||{}).some(([h,v])=>v.first===state.day&&before.journey?.holds?.[h]?.first!==state.day))celebrate('A home through the dry spell','Three low-water nights, fed, with a swimmable way home. This home holds through a dry spell. The next one can be held the same way.');
  else if(!lab&&!before.journey.completedDay&&state.journey.completedDay)celebrate('A home through low water','The family spent a low-water night fed, with food left. Your changes made this home work. Keep this creek, improve a hauling route, or explore for another crossing.');
  else if(!lab&&!before.journey.firstNight&&state.journey.firstNight)celebrate('A good first night','The family swam home and ate well. Food is left for tomorrow. Low water is still coming. Keep bringing food, or make the way home deeper.');
- mapDirty=true;persist();updateHud();
+     const found=lab?null:familyScene(before,state,action);if(found){activeScene=found;sceneUntil=performance.now()+found.seconds*1000;el('family-scene').textContent=found.icon+' '+found.text;el('family-scene').dataset.scene=found.id;el('family-scene').hidden=false;}
+  mapDirty=true;persist();updateHud();
 }
 el('nudge').onclick=()=>message(journeyHint(state),{persistent:true});
 el('hint-close').onclick=()=>{el('hint-panel').hidden=true;el('nudge').focus();};
 el('face-home').onclick=()=>{const home=activeHome(state);yaw=Math.atan2(state.x-home.x,state.z-home.z);message('The family home is ahead. Approach it to leave supplies or rest.');};
 el('moment-close').onclick=()=>{el('chapter-moment').hidden=true;el('view').focus();};
 el('resume').onclick=()=>setPause(false);
-el('restart').onclick=()=>{holdSave=false;el('resume').disabled=false;el('restore-note').hidden=true;state=newRun();el('chapter-moment').hidden=true;selectedWork=null;yaw=0;distance=6.5;toggleMap(false);setPause(false);mapDirty=true;message(lab?'Pick up the timber beside you, or open Plan dam to experiment.':journeyHint(state));updateHud();};
+el('restart').onclick=()=>{holdSave=false;el('resume').disabled=false;el('restore-note').hidden=true;state=newRun();el('chapter-moment').hidden=true;activeScene=null;el('family-scene').hidden=true;selectedWork=null;yaw=0;distance=6.5;toggleMap(false);setPause(false);mapDirty=true;message(lab?'Pick up the timber beside you, or open Plan dam to experiment.':journeyHint(state));updateHud();};
 el('pause-button').onclick=()=>setPause(!paused);
 el('map-button').onclick=()=>{if(!paused)toggleMap();};el('close-map').onclick=()=>toggleMap(false);
 el('center-button').onclick=recenter;
@@ -233,7 +237,8 @@ function frame(time){
   }
  }
  if(!lab&&state.journey.broughtHome&&time>messageExpires)el('hint-panel').hidden=true;
- scene.update(state,{yaw,distance,moving,active:!paused&&!mapOpen&&!planning,previewState:planner.previewState},time);updateWorkMarkers();
+ if(activeScene&&performance.now()>sceneUntil){activeScene=null;el('family-scene').hidden=true;}
+ scene.update(state,{yaw,distance,moving,active:!paused&&!mapOpen&&!planning,previewState:planner.previewState,scene:activeScene},time);updateWorkMarkers();
  if(time-lastHud>160){updateHud();lastHud=time;}
  if(time-lastSave>2000){persist();lastSave=time;}
  requestAnimationFrame(frame);
