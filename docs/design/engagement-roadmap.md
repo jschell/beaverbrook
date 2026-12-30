@@ -87,11 +87,13 @@ Two hazards the review found in the current map: both authored cuts end exactly 
 
 Scope limit: staged water amplitude only. The water solver computes no velocity, current, discharge or damage, and this phase must not invent them. Chamber clearance is ported as an authored rule with its own witnesses, not as hydrology.
 
+Status: implemented 2026-12-29. See the [implementation record](../../playtest/FLOOD-PULSE.md). Two consequences to confirm with the user: the weather pattern is now 8 days (the pulse follows the three low-water days), and the move cooldown, decided as "one move per 6-day weather cycle", stays at 6 days rather than following the longer cycle, which is what lets a family move back to the lodge on the rise day. The amplitudes, chamber floor heights and the 2-effort wet-chamber cost are first guesses, not tested balance.
+
 ### Phase 2 — a home held through a full dry cycle
 
 Kept by decision, placed after the flood so the flood beat can differ from the dry nights.
 
-- Player decision: prepare reserve food and water depth that last from the first dry morning to the next normal-flow morning.
+- Player decision: prepare reserve food and water depth that last from the first dry morning through the three low-water days (the pulse now follows them; see phase 6).
 - Visible consequence: an outcome card for the occupied home at the end of the cycle.
 - Recovery path: the existing one-night outcome is unaffected; a failed cycle can be retried next cycle.
 - Verification: the hold survives save and reload; sustained-interval checks use the same rules as play.

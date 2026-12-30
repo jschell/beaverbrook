@@ -3,6 +3,7 @@ import * as THREE from './vendor/three.module.js';
 import {BOUNDS,TREES,LODGE,LODGE_APPROACH,GROVE,LANDING,groundHeight,movementMode,cameraBoom,dampCamera,creekWater,waterLevel,CHANNELS,SITES,activeHome} from './explore-rules.mjs?v=lodge-access-1';
 
 import {familyOutlook} from './journey-rules.mjs';
+import {regimeOfDay} from './flow-rules.mjs';
 import {CRESTS,damCenter} from './dam-placement.mjs';
 import {PATCHES,DAM} from './habitat-rules.mjs';
 
@@ -211,7 +212,7 @@ export function createExploreScene(container){
  function updateFamily(s,view,dt){
   const home=activeHome(s),dx=home.approach.x-home.x,dz=home.approach.z-home.z,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len;
   const nearHome=Math.hypot(s.x-home.x,s.z-home.z)<16,visited=shelters.find(e=>e.site.id!==home.id&&Math.hypot(s.x-e.site.x,s.z-e.site.z)<3.2);
-  waterMemory.visible=s.journey?.normalWater!==null&&(s.day%6>=4||s.day%6===0)&&Math.hypot(s.x-LODGE.x,s.z-LODGE.z)<18;oldBand.position.y=s.journey?.normalWater??0;
+   waterMemory.visible=s.journey?.normalWater!==null&&regimeOfDay(s.day)==='dry'&&Math.hypot(s.x-LODGE.x,s.z-LODGE.z)<18;oldBand.position.y=s.journey?.normalWater??0;
   family.visible=s.version===2&&!!s.journey&&(nearHome||!!visited);
   if(!family.visible)return;
   if(view.active&&!reduced)familyClock+=dt;const mood=familyOutlook(s),t=(1-Math.cos(familyClock*.6))/2;
@@ -323,7 +324,8 @@ export function createExploreScene(container){
   for(const {p,root}of mudBanks){root.visible=!!s.construction&&Math.hypot(s.x-p.x,s.z-p.z)<14;root.position.y=groundHeight(p.x,p.z,s);root.children.forEach((o,i)=>{if(i)o.visible=s.construction&&s.mudBanks[p.id]>0;});}
   cargo.visible=s.carrying;cargo.children.forEach(o=>o.visible=s.version!==2||s.cargo?.wood>0);cargo.rotation.y=swim?-.15:.15;
   wake.visible=swim&&moving;wake.position.set(s.x,surface+.025,s.z);wake.rotation.z=s.yaw;
-  const hydrology=creekWater(view.previewState||s);for(const [i,m]of waterMaterials.entries()){m.color.set(view.previewState?'#a2bda5':'#448f9f');m.opacity=view.previewState?.6:[.48,.68,.85][i];}
+   // High water is shown as a murkier surface; the color is a cue, not a measured property.
+   const hydrology=creekWater(view.previewState||s),highWater=!view.previewState&&regimeOfDay(s.day)==='flood';for(const [i,m]of waterMaterials.entries()){m.color.set(view.previewState?'#a2bda5':highWater?'#7b8f66':'#448f9f');m.opacity=view.previewState?.6:[.48,.68,.85][i];}
   for(const tile of waterTiles){const x=tile.position.x,z=tile.position.z,level=hydrology?hydrology.wet.get(Math.floor(x)+','+Math.floor(z)):groundHeight(x,z)<.35?0:undefined;tile.visible=level!==undefined&&Math.hypot(x-s.x,z-s.z)<20;tile.position.y=level??0;const depth=(level??0)-groundHeight(x,z,view.previewState||s);tile.material=waterMaterials[depth<.25?0:depth<.65?1:2];}
   for(const stand of stands){stand.root.visible=s.version===2&&Math.hypot(stand.p.x-s.x,stand.p.z-s.z)<16;stand.root.position.y=groundHeight(stand.p.x,stand.p.z,s);if(s.version===2){const stock=s.patches[stand.p.id].stock;stand.shoots.forEach((o,i)=>o.visible=i<stock);stand.stump.visible=stock===0;}}
   damGroup.visible=s.version===2;damGroup.position.y=s.version===2?[-.28,0,.2][s.dam]:0;damGroup.children.forEach((o,i)=>{if(o!==crest&&o!==familyPackingFace)o.visible=(s.familyFrame??s.dam)>0||i%5!==2;});crest.visible=(s.familyFrame??s.dam)===2;damPile.visible=s.version===2;familyPackingFace.visible=!!s.construction&&s.dam>0;familyPackingFace.scale.y=s.dam===2?1.18:.9;familyPackingFace.position.y=(CRESTS[s.dam]??0)+mudCapClearance-familyPackingFace.scale.y/2-damGroup.position.y;

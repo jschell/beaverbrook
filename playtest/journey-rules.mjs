@@ -1,6 +1,8 @@
 // Opening-session observations and feedback; never creates resources or unlocks actions.
 import {lodgeApproachDepth,waterLevel} from './explore-rules.mjs';
-const dry=s=>s.day%6>=4||s.day%6===0;
+import {regimeOfDay,floodStep,cycleDay} from './flow-rules.mjs';
+import {floodForecast,floodStatus} from './flood-rules.mjs';
+const dry=s=>regimeOfDay(s.day)==='dry',pulse=s=>regimeOfDay(s.day)==='flood';
 const improvements={build:'dam',dig:'channel',entrance:'entrance',customBuild:'new-dam'};
 export function initialJourney(s){
  const history=s.history||[];
@@ -17,15 +19,17 @@ export function advanceJourney(before,after,action){
  if(action==='rest'){
   if(!dry(before)&&dry(after))j.normalWater=waterLevel(0,6,before)??null;
   j.drySeen ||= dry(before)||dry(after);
-  // Completion witnesses a real fed night at low water, with food still in reserve.
-   if(!j.completedDay&&dry(before)&&lodgeApproachDepth(before)>=.32&&after.ledger.foodEaten-before.ledger.foodEaten===2&&after.food>=2)j.completedDay=after.day;
-   if(!j.firstNight&&!j.completedDay&&lodgeApproachDepth(before)>=.32&&after.ledger.foodEaten-before.ledger.foodEaten===2&&after.food>=2)j.firstNight=after.day;
+   // Completion witnesses a real fed night at low water, with food still in reserve.
+   // A pulse day never witnesses: its depth comes from the flood, not from the player's creek.
+    if(!pulse(before)&&!j.completedDay&&dry(before)&&lodgeApproachDepth(before)>=.32&&after.ledger.foodEaten-before.ledger.foodEaten===2&&after.food>=2)j.completedDay=after.day;
+    if(!pulse(before)&&!j.firstNight&&!j.completedDay&&lodgeApproachDepth(before)>=.32&&after.ledger.foodEaten-before.ledger.foodEaten===2&&after.food>=2)j.firstNight=after.day;
   }
   return j;
 }
 export function familyOutlook(s){
  const accessible=lodgeApproachDepth(s)>=.32;
  if(s.food<2)return {mood:'hungry',text:'The family is short of supper.',accessible};
+ if(floodStatus(s).flooded)return {mood:'flooded',text:'The chamber is wet. The family waits on the high bank.',accessible};
  if(!accessible)return {mood:'shallow',text:'The family has food, but the way home is shallow.',accessible};
  return {mood:'settled',text:'The family can swim home and has food for supper.',accessible};
 }
@@ -41,25 +45,37 @@ function foundingText(s){
  return {goal:'The kit asks for room. Compare the two banks for a second home.',hint:'The kit asks for room. Visit the meadow bank and the deep bend to compare them. One needs a dam; the other needs digging.'};
 }
 export function journeyStatus(s){
-  const j=s.journey||initialJourney(s);
-  return {complete:!!j.completedDay,title:j.completedDay?'A home through low water':dry(s)?'The creek is low':'Low water is coming',forecast:dry(s)?j.normalWater===null?'Low water exposes more bank. Revisit your routes.':'The exposed band shows where the water used to reach.':s.day%6===3?'Water will fall after tonight.':'A dry spell is approaching. Rest at home when you are ready.',goal:j.completedDay?foundingText(s)?.goal||'Keep exploring and choose what to improve next.':'Help the family through a low-water night, with food left for tomorrow.'};
+  const j=s.journey||initialJourney(s),warning=floodForecast(s);
+  return {complete:!!j.completedDay,title:pulse(s)?'High water':j.completedDay?'A home through low water':dry(s)?'The creek is low':'Low water is coming',forecast:warning||(dry(s)?j.normalWater===null?'Low water exposes more bank. Revisit your routes.':'The exposed band shows where the water used to reach.':cycleDay(s.day)===3?'Water will fall after tonight.':'A dry spell is approaching. Rest at home when you are ready.'),goal:j.completedDay?foundingText(s)?.goal||'Keep exploring and choose what to improve next.':'Help the family through a low-water night, with food left for tomorrow.'};
+}
+function pulseHint(s){
+ const f=floodStatus(s),falls='The water falls '+(f.normalIn===1?'tomorrow':'in '+f.normalIn+' days')+'.';
+ if(f.regime==='flood'){
+  if(f.flooded)return 'The chamber is wet. The family waits on the high bank. '+falls;
+  return f.home==='lodge'?'High water '+(f.step===1?'is rising and peaks tomorrow':'peaks today')+'. The lodge chamber stays dry. '+falls:'High water '+(f.step===1?'is rising and peaks tomorrow. Raise the chamber, or move the family back to the lodge.':'peaks today. The chamber stays dry. '+falls);
+ }
+ if(f.regime==='dry'&&f.peakIn===2)return f.home==='lodge'?'High water rises tomorrow and peaks the day after. The lodge chamber stays dry.':'High water rises tomorrow and peaks the day after. Raise the chamber, or move the family back to the lodge.';
+ return null;
 }
 export function journeyHint(s){
- const j=s.journey||initialJourney(s),family=familyOutlook(s);
- if(s.cargo?.mud)return 'Carry this mud to a dam framework and pack it. Or store it at home. Wood builds. Mud seals.';
- if(s.cargo)return 'Bring this load home to feed the family. Wood can also go straight to a dam. Find home on your map.';
- if(!j.broughtHome)return 'Try bringing a leafy branch home. The nearby willow gives food and wood. Walk up to it and press E. Then come home.';
- if(dry(s)&&!family.accessible)return 'The water fell. The way home is too shallow to swim. Deepen it, or hold more water with a dam. Choose what helps your creek.';
- if(s.food<4)return 'Find food and bring it home. The family eats when you rest. Keep some food for tomorrow night.';
+  const j=s.journey||initialJourney(s),family=familyOutlook(s);
+  if(s.cargo?.mud)return 'Carry this mud to a dam framework and pack it. Or store it at home. Wood builds. Mud seals.';
+  if(s.cargo)return 'Bring this load home to feed the family. Wood can also go straight to a dam. Find home on your map.';
+  if(!j.broughtHome)return 'Try bringing a leafy branch home. The nearby willow gives food and wood. Walk up to it and press E. Then come home.';
+  if(dry(s)&&!family.accessible)return 'The water fell. The way home is too shallow to swim. Deepen it, or hold more water with a dam. Choose what helps your creek.';
+  const warning=pulseHint(s);if(warning)return warning;
+  if(s.food<4)return 'Find food and bring it home. The family eats when you rest. Keep some food for tomorrow night.';
   if(j.completedDay)return foundingText(s)?.hint||'Follow an unfamiliar bank. Try a new route or a new dam. Your home stays here while you explore.';
- if(!j.improvements.length)return 'Try another supply trip. Where does hauling feel hard? A channel, more water or a deeper way home can help.';
- return 'Rest at home to see what holds as the water changes. You can also explore or gather more food first.';
+  if(!j.improvements.length)return 'Try another supply trip. Where does hauling feel hard? A channel, more water or a deeper way home can help.';
+  return 'Rest at home to see what holds as the water changes. You can also explore or gather more food first.';
 }
 export function journeyFeedback(before,after,action){
- const old=before.journey||initialJourney(before),next=after.journey||initialJourney(after);
- if(!old.completedDay&&next.completedDay)return 'The family spent a low-water night fed, with food left. This home works. The creek is still yours to explore.';
- if(!old.firstNight&&next.firstNight)return 'The family swam home and ate well. Food is left for tomorrow. Low water is still coming.';
- if(!old.drySeen&&next.drySeen)return 'The creek dropped overnight. A pale band marks the old water line. Check the way home and your cuts. You can adapt.';
+  const old=before.journey||initialJourney(before),next=after.journey||initialJourney(after);
+  if(!old.completedDay&&next.completedDay)return 'The family spent a low-water night fed, with food left. This home works. The creek is still yours to explore.';
+  if(!old.firstNight&&next.firstNight)return 'The family swam home and ate well. Food is left for tomorrow. Low water is still coming.';
+  if(!pulse(before)&&pulse(after))return 'The creek is rising. High water peaks tomorrow. Low chambers will be wet then.';
+  if(pulse(before)&&!pulse(after))return floodStatus(before).flooded?'The water is falling. Chambers dry out today.':'The water is falling. The chamber stayed dry through high water.';
+  if(!old.drySeen&&next.drySeen)return 'The creek dropped overnight. A pale band marks the old water line. Check the way home and your cuts. You can adapt.';
  if(action==='store'&&!old.broughtHome)return 'Your first load is home. The family has more now. Try another route. Deepen the way home. Or help the dam hold water.';
  if(!familyOutlook(before).accessible&&familyOutlook(after).accessible)return 'The family can now swim home. Watch them use it. Resting here no longer costs extra energy.';
  if(action==='store'&&before.cargo?.food)return 'Food is home. The family has another supper. The leafy pile beside the lodge shows your supply.';

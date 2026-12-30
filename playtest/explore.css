@@ -38,6 +38,7 @@ footer{padding:8px var(--edge);padding-bottom:max(8px,env(safe-area-inset-bottom
 #nearby{top:calc(var(--header-height) + 12px);bottom:auto;right:max(var(--edge),env(safe-area-inset-right));width:min(290px,calc(100% - 2 * var(--edge)));max-width:none;max-height:calc(100% - var(--header-height) - var(--controls-clearance) - 24px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 #nearby summary h2{display:inline;font-size:21px;margin:0}#nearby summary span{display:block;font-size:11px;color:#52634b;margin-left:15px}#nearby summary{margin-bottom:7px}#nearby details:not([open])>summary{margin-bottom:0}
 #local-actions button{min-height:44px}
+#local-actions{position:sticky;bottom:-15px;background:#fcf9eb;padding:6px 0 9px;margin-top:4px}
 #map-panel{top:calc(var(--header-height) + 10px);right:var(--edge);max-height:calc(100% - var(--header-height) - 20px);overflow:auto;overscroll-behavior:contain}
 .map-heading,.dam-heading{position:sticky;top:-1px;z-index:2;background:#fbf7ea;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0}
 .map-heading h2{font-size:21px;margin:0!important}.map-heading button{font-size:12px}

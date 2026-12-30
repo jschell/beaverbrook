@@ -105,7 +105,7 @@ test('the deep bend plan: dig, build and move in with real movement, without any
  s=act(s,'siteBuild');assert.equal(s.founding.sites.bend.stage,1);balance(s);
  assert.equal(option(s,'siteDig').enabled,true,'the bend entrance can be dug');s=act(s,'siteDig');
  assert.ok(depthAt(s,'bend')>=.55,'the dug entrance reaches the creek');
- s=travel(s,{x:-4,z:4.8},.6);s=act(s,'gatherMud');s=travel(s,{x:BEND.x,z:BEND.z+2.2},1.9);s=act(s,'siteDeposit');s=act(s,'sitePack');
+ s=travel(s,{x:-4,z:4.2},.5);s=act(s,'gatherMud');s=travel(s,{x:BEND.x,z:BEND.z+2.2},1.9);s=act(s,'siteDeposit');s=act(s,'sitePack');
  assert.equal(s.founding.sites.bend.stage,2);assert.equal(s.placedDam,null,'no dam was needed');
  assert.equal(option(s,'moveIn').enabled,true);assert.equal(primaryHabitatAction(s).id,'moveIn');
  s=act(s,'moveIn');assert.equal(s.founding.home,'bend');
@@ -141,7 +141,7 @@ test('shelter deposits join the ledgers, and tampered founding state is rejected
  const future=structuredClone(s);future.founding.movedDay=99;assert.equal(loadHabitat(JSON.stringify(future)),null);
  const dug=structuredClone(s);dug.founding.sites.meadow.dug=1;assert.equal(loadHabitat(JSON.stringify(dug)),null,'the meadow cannot be dug');
  s=act(at(s,LODGE),'store');s=act(beside(s,BEND),'siteTake');assert.equal(s.cargo.wood,1,'unspent wood is recoverable');balance(s);
- assert.equal(validFounding(undefined,s),false);assert.deepEqual(freshFounding().sites.meadow,{dug:0,stage:0,wood:0,mud:0});
+ assert.equal(validFounding(undefined,s),false);assert.deepEqual(freshFounding().sites.meadow,{dug:0,stage:0,wood:0,mud:0,raised:0});
  assert.ok(mudWithinReach(s)>=50,'mud within reach counts banks and stores');
 });
 

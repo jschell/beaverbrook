@@ -8,6 +8,8 @@ import * as journey from '../playtest/journey-rules.mjs';
 import * as placement from '../playtest/dam-placement.mjs';
 import * as construction from '../playtest/construction-rules.mjs';
 import * as founding from '../playtest/founding-rules.mjs';
+import * as flow from '../playtest/flow-rules.mjs';
+import * as flood from '../playtest/flood-rules.mjs';
 import {lodgeSection} from '../playtest/lodge-section.mjs';
 import {damWorkSites,nextDamWork} from '../playtest/dam-work.mjs';
 
@@ -27,7 +29,7 @@ async function boot({saved={},storage=true}={}){
  for(const id of ['restore-note','chapter-moment','map-panel','dam-planner','work-direction','work-help','face-new','drop','nearby'])get(id).hidden=true;
  const memory={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,String(value))};
  const broken={getItem(){throw new Error('blocked');},setItem(){throw new Error('blocked');}};
- const context=vm.createContext({...rules,...habitat,...journey,...placement,...construction,...founding,lodgeSection,damWorkSites,nextDamWork,
+  const context=vm.createContext({...rules,...habitat,...journey,...placement,...construction,...founding,...flow,...flood,lodgeSection,damWorkSites,nextDamWork,
   createExploreScene:()=>({mode:'test',update(){},projectWorkSites:()=>[]}),createDamPlanner:()=>({toggle(){},previewState:null,open:false}),
   document:{getElementById:get,createElement:()=>new Element('created'),addEventListener(){}},window:{addEventListener(){}},location:{search:''},URLSearchParams,structuredClone,
   localStorage:storage?memory:broken,matchMedia:()=>({matches:false,addEventListener(){}}),ResizeObserver:class{observe(){}},requestAnimationFrame:()=>0,performance:{now:()=>0}});
@@ -103,4 +105,41 @@ test('finishing a shelter and moving in each show a moment card, and the HUD fol
  const saved=habitat.loadHabitat(store.get(KEY));assert.equal(saved.founding.home,'bend');assert.equal(saved.effort,habitat.DAY_WORK,'the move used the rest of the day');
  assert.match(get('home-state').textContent,/Way home is deep enough to swim/,'the HUD describes the occupied home');
  assert.equal(get('goal-line').textContent,journey.journeyStatus(saved).goal);
+});
+
+test('high water is named in the HUD, a wet chamber is explained, and a dry shelter earns a card when the water falls',async()=>{
+ const act=(st,id)=>{const r=habitat.habitatAction(st,id);assert.notEqual(r.state,st,r.message);return r.state;};
+ const bend=rules.SITES[1];
+ function den({raised,day}){
+  let s=habitat.freshHabitat({flexible:true,construction:true});
+  s.ledger.woodHarvested=raised?6:4;s.ledger.woodUsed=raised?6:4;s.ledger.mudGathered=raised?3:2;s.ledger.mudUsed=raised?3:2;s.mudBanks.near-=s.ledger.mudGathered;
+  s.founding.sites.bend={dug:1,stage:2,wood:0,mud:0,raised:raised?1:0};s.founding.home='bend';s.founding.movedDay=1;s.journey.broughtHome=1;s.day=day;s.x=bend.x;s.z=bend.z+2.2;
+  assert.ok(habitat.loadHabitat(JSON.stringify(s)),'the seeded den is a loadable save');return s;
+ }
+ let {get,store}=await boot({saved:{[KEY]:JSON.stringify(den({raised:true,day:7}))}});
+ get('resume').onclick();
+ assert.equal(get('stock').textContent,'Day 7 · high water, rising');assert.equal(get('chapter-title').textContent,'High water');
+ assert.match(get('forecast').textContent,/peaks tomorrow/);assert.equal(get('home-state').textContent,'High water · the chamber stays dry');
+ assert.match(get('place-detail').textContent,/Chamber [\d.]+ above the water · dry through high water/);
+ button(get,'Rest until tomorrow').onclick();assert.equal(get('chapter-moment').hidden,true,'the peak day brings no card');
+ assert.equal(get('stock').textContent,'Day 8 · high water, at its peak');assert.equal(get('home-state').textContent,'High water · the chamber stays dry');
+ button(get,'Rest until tomorrow').onclick();
+ assert.equal(get('moment-title').textContent,'Dry through high water');assert.match(get('moment-detail').textContent,/chamber stayed above the water/);
+ assert.equal(get('stock').textContent,'Day 9 · steady flow');assert.match(get('message').textContent,/water is falling/i);
+ assert.equal(habitat.loadHabitat(store.get(KEY)).day,9);
+ ({get,store}=await boot({saved:{[KEY]:JSON.stringify(den({raised:false,day:8}))}}));
+ get('resume').onclick();
+ assert.equal(get('home-state').textContent,'Chamber wet · family on the high bank · today costs 2 effort');
+ assert.equal(get('family-state').dataset.mood,'flooded');assert.match(get('family-state').textContent,/chamber is wet/i);
+ assert.match(get('forecast').textContent,/falls tomorrow/);assert.match(get('message').textContent,/chamber is wet|High water/);
+ ({get,store}=await boot({saved:{[KEY]:JSON.stringify(den({raised:false,day:7}))}}));
+ get('resume').onclick();
+ assert.equal(button(get,'Raise the chamber').disabled,true,'the chamber waits for its materials');
+ assert.match(get('place-story').innerHTML,/raise the chamber \(2 wood \+ 1 mud here, to deliver\)/);
+ const ready=den({raised:false,day:7});ready.founding.sites.bend.wood=2;ready.founding.sites.bend.mud=1;ready.ledger.woodHarvested+=2;ready.ledger.mudGathered+=1;ready.mudBanks.near-=1;
+ ({get,store}=await boot({saved:{[KEY]:JSON.stringify(ready)}}));
+ get('resume').onclick();
+ button(get,'Raise the chamber').onclick();
+ const saved=habitat.loadHabitat(store.get(KEY));assert.equal(saved.founding.sites.bend.raised,1);assert.equal(saved.founding.sites.bend.wood,0,'the raise spends its local wood');
+ assert.match(get('message').textContent,/Chamber raised/);assert.equal(get('home-state').textContent,'High water · the chamber stays dry');
 });

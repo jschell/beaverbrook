@@ -1,6 +1,7 @@
 import {prepareSection,remainingConstruction} from './construction-rules.mjs';
 import {groundHeight,creekWater} from './explore-rules.mjs';
 import {CRESTS,validPlacedDam} from './dam-water.mjs';
+import {flowProfile} from './flow-rules.mjs';
 export {CRESTS};
 export function makeDamPlan(state,a,b,target=1){
  const point=p=>p&&[p.x,p.z].every(n=>Number.isInteger(n)&&Math.abs(n)<=18);
@@ -30,7 +31,7 @@ export function previewDam(s,dam){
  let probe=center,minBed=Infinity;for(let i=0;i<=80;i++){const p={x:first.a.x+(last.b.x-first.a.x)*i/80,z:first.a.z+(last.b.z-first.a.z)*i/80},bed=groundHeight(p.x,p.z,s);if(bed<minBed){minBed=bed;probe=p;}}
  const upstream=future.wet.get(Math.floor(probe.x)+','+Math.floor(probe.z-1));
  const desired=Math.min(...dam.sections.map(p=>CRESTS[p.target]));
- return {state:preview,newlyWet,deeper,shallower,upstream,limited:upstream!==undefined&&upstream<desired-(s.day%6>=4||s.day%6===0?.25:0)-.03,woodNeeded:dam.sections.reduce((n,p)=>n+(s.construction?remainingConstruction(p).wood:Math.max(0,p.target-p.level-p.wood)),0),mudNeeded:s.construction?dam.sections.reduce((n,p)=>n+remainingConstruction(p).mud,0):0,workNeeded:dam.sections.reduce((n,p)=>n+(s.construction?remainingConstruction(p).work:Math.abs(p.target-p.level)),0)};
+ return {state:preview,newlyWet,deeper,shallower,upstream,limited:upstream!==undefined&&upstream<desired+flowProfile(s.day).up-.03,woodNeeded:dam.sections.reduce((n,p)=>n+(s.construction?remainingConstruction(p).wood:Math.max(0,p.target-p.level-p.wood)),0),mudNeeded:s.construction?dam.sections.reduce((n,p)=>n+remainingConstruction(p).mud,0):0,workNeeded:dam.sections.reduce((n,p)=>n+(s.construction?remainingConstruction(p).work:Math.abs(p.target-p.level)),0)};
 }
 export function commitDam(s,dam){
  if(s.placedDam||!validPlacedDam(dam)||dam.sections.some(p=>p.level||p.wood))return {state:s,error:'Only one new dam project can be active.'};

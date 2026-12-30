@@ -5,6 +5,8 @@ import {nearestDamSection} from './dam-placement.mjs';
 import {validPlacedDam} from './dam-water.mjs';
 import {initialJourney,advanceJourney,validJourney} from './journey-rules.mjs';
 import {freshFounding,validFounding,siteDeposits,shelterObstacles,moveIssue,SHELTER_WOOD,SHELTER_MUD,SHELTER_WORK} from './founding-rules.mjs';
+import {regimeOfDay} from './flow-rules.mjs';
+import {floodStatus,RAISE_WOOD,RAISE_MUD,RAISE_WORK,WET_CHAMBER_EFFORT} from './flood-rules.mjs';
 export const DAM={id:'dam',name:'Family dam',x:0,z:10};
 export const PATCHES=[
  {id:'willow',name:'Bank willow',x:-7,z:0,max:5,kind:'shrub',description:'Close to home. Prune for a mixed load, or browse for food. Leave stems for faster regrowth.'},
@@ -16,7 +18,7 @@ export function freshHabitat({flexible=false,lab=false,construction=false}={}){
  const s={...freshExplore(),version:2,flexible,lab,placedDam:null,day:1,effort:0,food:6,wood:0,dam:0,damWood:0,channels:{west:0,east:0},entrance:0,patches:Object.fromEntries(PATCHES.map(p=>[p.id,{stock:p.max,recovery:0}])),cargo:null,loose:[],ledger:{woodHarvested:0,foodHarvested:0,woodUsed:0,foodEaten:0},nights:0,shortage:false,history:[],founding:freshFounding()};
  s.journey=initialJourney(s);s.known.dam=true;for(const p of [...PATCHES,...CHANNELS])if(Math.hypot(s.x-p.x,s.z-p.z)<5.5)s.known[p.id]=true;return construction?enableConstruction(discover(s)):discover(s);
 }
-export function weather(s){return s.day%6>=4||s.day%6===0?'dry':'normal';}
+export function weather(s){return regimeOfDay(s.day);}
 export function obstaclesFor(s){return [...OBSTACLES,...shelterObstacles(s)];}
 export function habitatMove(s,input,dt){const next=moveExplore(s,input,dt,obstaclesFor(s));for(const p of [...PATCHES,...CHANNELS,...SITES,...(s.construction?MUD_BANKS:[])])if(Math.hypot(next.x-p.x,next.z-p.z)<5.5)next.known[p.id]=true;return next;}
 export function freshDamLab({construction=false}={}){
@@ -56,7 +58,8 @@ export function siteOptions(s,site){
  if(!s.cargo&&shelter.mud)actions.push(option(s,'siteTakeMud','Recover unspent sealing mud · up to 2',0));
  if(site.dig)actions.push(option(s,'siteDig','Deepen the entrance here',3,!s.cargo&&!shelter.dug,s.cargo?'Set down your load first.':'Entrance already deepened.'));
  if(shelter.stage===0)actions.push(option(s,'siteBuild','Build shelter framework · 4 local wood',SHELTER_WORK,!s.cargo&&shelter.wood>=SHELTER_WOOD&&clear,s.cargo?'Set down your load first.':shelter.wood<SHELTER_WOOD?'Deliver 4 wood to this shelter first.':!clear?'Step back from the shelter to raise its framework.':''));
- if(shelter.stage===1)actions.push(option(s,'sitePack','Pack the shelter · 2 local mud',SHELTER_WORK,!s.cargo&&shelter.mud>=SHELTER_MUD,s.cargo?'Set down your load first.':'Deliver 2 sealing mud to this shelter first.'));
+  if(shelter.stage===1)actions.push(option(s,'sitePack','Pack the shelter · 2 local mud',SHELTER_WORK,!s.cargo&&shelter.mud>=SHELTER_MUD,s.cargo?'Set down your load first.':'Deliver 2 sealing mud to this shelter first.'));
+  if(shelter.stage===2&&!shelter.raised)actions.push(option(s,'siteRaise','Raise the chamber · 2 local wood + 1 local mud',RAISE_WORK,!s.cargo&&shelter.wood>=RAISE_WOOD&&shelter.mud>=RAISE_MUD,s.cargo?'Set down your load first.':'Deliver 2 wood and 1 sealing mud to this shelter first.'));
  if(shelter.stage===2)actions.push(moveOption(s,site.id,'Family moves in here'));
  if(home)actions.push(option(s,'rest','Rest until tomorrow · family eats 2',0,!s.cargo,'Store your load before resting.'));
  return actions;
@@ -156,13 +159,14 @@ export function habitatAction(state,id){
   if(id==='siteTakeMud'){const p=s.founding.sites[place.site.id],amount=Math.min(2,p.mud);p.mud-=amount;s.cargo={wood:0,food:0,mud:amount};message='Unspent sealing mud recovered.';}
   if(id==='siteDig'){s.founding.sites[place.site.id].dug=1;message='The entrance here is deeper. This site now reaches the creek.';}
   if(id==='siteBuild'){const p=s.founding.sites[place.site.id];p.wood-=SHELTER_WOOD;p.stage=1;s.ledger.woodUsed+=SHELTER_WOOD;message='Framework built. Deliver sealing mud and pack it to finish the shelter.';}
-  if(id==='sitePack'){const p=s.founding.sites[place.site.id];p.mud-=SHELTER_MUD;p.stage=2;s.ledger.mudUsed+=SHELTER_MUD;message='Shelter finished. The family can move in.';}
+   if(id==='sitePack'){const p=s.founding.sites[place.site.id];p.mud-=SHELTER_MUD;p.stage=2;s.ledger.mudUsed+=SHELTER_MUD;message='Shelter finished. The family can move in.';}
+   if(id==='siteRaise'){const p=s.founding.sites[place.site.id];p.wood-=RAISE_WOOD;p.mud-=RAISE_MUD;p.raised=1;s.ledger.woodUsed+=RAISE_WOOD;s.ledger.mudUsed+=RAISE_MUD;message='Chamber raised. High water now stays below this floor.';}
   if(id==='moveIn'){s.founding.home=place.type==='lodge'?null:place.site.id;s.founding.movedDay=s.day;s.effort=DAY_WORK;message=s.founding.home?'The family moved into the new shelter. Rest here when you are ready for tomorrow.':'The family moved back to the lodge. Rest here when you are ready for tomorrow.';}
-  if(id==='rest'){
-  const eaten=Math.min(2,s.food);s.food-=eaten;s.ledger.foodEaten+=eaten;s.shortage=eaten<2;s.nights+=eaten===2?1:0;s.day++;s.effort=(homeStatus(s).protected?0:2)+(s.shortage?4:0);
-  for(const p of PATCHES){const patch=s.patches[p.id],flooded=waterDepth(p.x,p.z,s)>.25;patch.recovery++;const gain=patch.stock>0?1:(patch.recovery>=3?1:0);if(!flooded){patch.stock=Math.min(p.max,patch.stock+gain);if(gain)patch.recovery=0;}}
-  message=(!homeStatus(s).protected?'The shallow lodge approach costs 2 effort today. ':'')+(s.shortage?'Food ran short: recovery uses 4 effort today. Bring food home before resting again to recover. ':'The family ate; you are rested. ')+(weather(s)==='dry'?'Dry weather: shallow cuts may lose swimming depth.':'Normal flow: inspect regrowth and choose your next improvement.');
- }
+   if(id==='rest'){
+   const eaten=Math.min(2,s.food);s.food-=eaten;s.ledger.foodEaten+=eaten;s.shortage=eaten<2;s.nights+=eaten===2?1:0;s.day++;const wet=floodStatus(s).flooded;s.effort=(homeStatus(s).protected?0:2)+(s.shortage?4:0)+(wet?WET_CHAMBER_EFFORT:0);
+   for(const p of PATCHES){const patch=s.patches[p.id],flooded=waterDepth(p.x,p.z,s)>.25;patch.recovery++;const gain=patch.stock>0?1:(patch.recovery>=3?1:0);if(!flooded){patch.stock=Math.min(p.max,patch.stock+gain);if(gain)patch.recovery=0;}}
+   message=(!homeStatus(s).protected?'The shallow lodge approach costs 2 effort today. ':'')+(wet?'The chamber is wet. The family slept on the high bank; today costs '+WET_CHAMBER_EFFORT+' effort. The water falls in '+(floodStatus(s).normalIn===1?'a day':floodStatus(s).normalIn+' days')+'. ':'')+(s.shortage?'Food ran short: recovery uses 4 effort today. Bring food home before resting again to recover. ':'The family ate; you are rested. ')+(weather(s)==='flood'?'High water: check the chamber line before tomorrow.':weather(s)==='dry'?'Dry weather: shallow cuts may lose swimming depth.':'Normal flow: inspect regrowth and choose your next improvement.');
+  }
  s.carrying=!!s.cargo;s.stored=s.wood;s.groveStock=s.patches.aspen.stock;
  s.journey=advanceJourney(state,s,id);
  s.history.push({day:s.day,action:id});if(s.history.length>40)s.history.shift();

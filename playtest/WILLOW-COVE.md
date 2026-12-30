@@ -1,5 +1,7 @@
 # Willow Cove — playable opening
 
+> High-water update (2026-12-29): [the high-water pulse](FLOOD-PULSE.md) makes the weather pattern 8 days: after the three low-water days the creek rises for two days, falls overnight, and a finished shelter's chamber must be raised or the family must wait out the peak at the lodge. Numbers are first guesses; nothing is destroyed.
+
 > Founding update (2026-12-29): [the founding arc](FOUNDING-ARC.md) adds two shelter sites shown in the scene, a five-part site card, the kit's ask in the goal line after the first low-water outcome, and a family move into a finished second home with a swimmable entrance. Rest, the family and the journey witnesses follow the occupied home. The heron treat, sound and player validation remain open.
 
 > HUD update (2026-12-28): [HUD basics and safe save restore](HUD-BASICS.md) adds a live goal in the panel summary, 22-second messages, a 12 px text floor, live reduced-motion handling, a small “A good first night” card and a safe restore for rejected saves. The test count below is this record's original verification, not the current total.

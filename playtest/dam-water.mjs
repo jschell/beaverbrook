@@ -1,4 +1,5 @@
 // Stable-terrain, grid-edge barriers and minimax drainage. No erosion or fluid dynamics.
+import {NORMAL_PROFILE} from './flow-rules.mjs';
 export const CRESTS=[null,.4,.68,1.05];
 export function edgeKey(a,b){return a<b?a+':'+b:b+':'+a;}
 const cross=(a,b,c)=>(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x);
@@ -28,7 +29,7 @@ class Heap{
  push(item){const a=this.items;a.push(item);let i=a.length-1;while(i){const p=(i-1)>>1;if(a[p][0]<=item[0])break;a[i]=a[p];i=p;}a[i]=item;}
  pop(){const a=this.items,first=a[0],last=a.pop();if(a.length){let i=0;while(i*2+1<a.length){let c=i*2+1;if(c+1<a.length&&a[c+1][0]<a[c][0])c++;if(a[c][0]>=last[0])break;a[i]=a[c];i=c;}a[i]=last;}return first;}
 }
-export function solveBarrierWater({size=48,min=-24,height,baseHeight=height,sections=[],dry=false}){
+export function solveBarrierWater({size=48,min=-24,height,baseHeight=height,sections=[],profile=NORMAL_PROFILE}){
  const count=size*size,beds=Float64Array.from({length:count},(_,i)=>height(i%size+min+.5,Math.floor(i/size)+min+.5));
  const escape=new Float64Array(count).fill(Infinity),edges=barrierEdges(size,min,sections),heap=new Heap();
  const add=(i,h)=>{if(h<escape[i]){escape[i]=h;heap.push([h,i]);}};
@@ -36,9 +37,11 @@ export function solveBarrierWater({size=48,min=-24,height,baseHeight=height,sect
  for(let z=0;z<size;z++)for(let x=0;x<size;x++)if(x===0||x===size-1||z===size-1)add(z*size+x,beds[z*size+x]);
  const neighbors=i=>{const x=i%size,z=Math.floor(i/size),out=[];if(x)out.push(i-1);if(x<size-1)out.push(i+1);if(z)out.push(i-size);if(z<size-1)out.push(i+size);return out;};
  while(heap.items.length){const [h,i]=heap.pop();if(h!==escape[i])continue;for(const j of neighbors(i))add(j,Math.max(h,beds[j],edges.get(edgeKey(i,j))??-Infinity));}
- const levels=Float64Array.from(escape,(h,i)=>Math.max((Math.floor(i/size)+min>=10?0:.12)-(dry&&Math.floor(i/size)+min<10?.25:0),h-(dry?.25:0)));
+ // The creek baseline shifts with the weather profile; a finished crest holds only its spill level.
+ const baseline=i=>(Math.floor(i/size)+min>=10?0:.12)+(Math.floor(i/size)+min>=10?profile.down:profile.up);
+ const levels=Float64Array.from(escape,(h,i)=>Math.max(baseline(i),h+profile.spill));
  const wet=new Map(),queue=[],seen=new Set();
- for(let i=0;i<count;i++){const x=i%size+min+.5,z=Math.floor(i/size)+min+.5,baseline=(z>=10?0:.12)-(dry&&z<10?.25:0);if(baseHeight(x,z)<baseline)queue.push(i);}
+ for(let i=0;i<count;i++){const x=i%size+min+.5,z=Math.floor(i/size)+min+.5;if(baseHeight(x,z)<baseline(i))queue.push(i);}
  for(let q=0;q<queue.length;q++){
   const i=queue[q];if(seen.has(i))continue;seen.add(i);if(beds[i]>=levels[i]-1e-7)continue;
   const x=i%size+min,z=Math.floor(i/size)+min;wet.set(x+','+z,levels[i]);

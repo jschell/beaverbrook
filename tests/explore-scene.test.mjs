@@ -8,11 +8,12 @@ import * as rules from '../playtest/explore-rules.mjs';
 import * as habitat from '../playtest/habitat-rules.mjs';
 import * as placement from '../playtest/dam-placement.mjs';
 import * as journey from '../playtest/journey-rules.mjs';
+import * as flow from '../playtest/flow-rules.mjs';
 
 test('occluding lodge fades independently, camera stays put, and scenery recovers',async()=>{
  let scene,camera;
  class Renderer{constructor(){this.domElement={};}setPixelRatio(){}setSize(){}render(s,c){scene=s;camera=c;}dispose(){}}
- const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
+ const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,...flow,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
  const code=(await readFile(new URL('../playtest/explore-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createExploreScene','function createExploreScene');
  vm.runInContext(code,context);
  const view=context.createExploreScene({clientWidth:900,clientHeight:760,append(){}}),s={...rules.freshExplore(),z:4.5};
@@ -36,7 +37,7 @@ test('occluding lodge fades independently, camera stays put, and scenery recover
 test('terrain stays opaque through false bounding-box and real hillside obstruction; player marker follows visibility',async()=>{
  let scene,camera;
  class Renderer{constructor(){this.domElement={};}setPixelRatio(){}setSize(){}render(s,c){scene=s;camera=c;}dispose(){}}
- const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
+ const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,...flow,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
  const code=(await readFile(new URL('../playtest/explore-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createExploreScene','function createExploreScene');
  vm.runInContext(code,context);const view=context.createExploreScene({clientWidth:900,clientHeight:760,append(){}});
  let time=0;const s={...habitat.freshHabitat(),x:12,z:5};
@@ -61,7 +62,7 @@ test('terrain stays opaque through false bounding-box and real hillside obstruct
 test('habitat renderer uses the same changing pond and cut bed as movement rules',async()=>{
  let scene;
  class Renderer{constructor(){this.domElement={};}setPixelRatio(){}setSize(){}render(s){scene=s;}dispose(){}}
- const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
+ const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,...flow,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
  const code=(await readFile(new URL('../playtest/explore-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createExploreScene','function createExploreScene');
  vm.runInContext(code,context);const view=context.createExploreScene({clientWidth:900,clientHeight:760,append(){}});
  let s=habitat.freshHabitat();s.x=-4;s.z=0;view.update(s,{yaw:0,distance:6.5},10);
@@ -79,7 +80,7 @@ test('habitat renderer uses the same changing pond and cut bed as movement rules
 test('placed dam meshes and preview water reflect arbitrary geometry without committing the preview',async()=>{
  let scene;
  class Renderer{constructor(){this.domElement={};}setPixelRatio(){}setSize(){}render(s){scene=s;}dispose(){}}
- const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
+ const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,...flow,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
  const code=(await readFile(new URL('../playtest/explore-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createExploreScene','function createExploreScene');
  vm.runInContext(code,context);const view=context.createExploreScene({clientWidth:900,clientHeight:760,append(){}});
  let s=habitat.freshDamLab();s=placement.commitDam(s,placement.makeDamPlan(s,{x:-6,z:-3},{x:6,z:0},2).dam).state;s.x=0;s.z=-5;
@@ -95,7 +96,7 @@ test('placed dam meshes and preview water reflect arbitrary geometry without com
 test('family uses improved water access, pauses with play, and the old water mark reflects a witnessed drop',async()=>{
  let scene;
  class Renderer{constructor(){this.domElement={};}setPixelRatio(){}setSize(){}render(s){scene=s;}dispose(){}}
- const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,devicePixelRatio:1,window:{matchMedia:()=>({matches:false})},ResizeObserver:class{observe(){}}});
+ const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,...flow,devicePixelRatio:1,window:{matchMedia:()=>({matches:false})},ResizeObserver:class{observe(){}}});
  const code=(await readFile(new URL('../playtest/explore-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createExploreScene','function createExploreScene');
  vm.runInContext(code,context);const view=context.createExploreScene({clientWidth:900,clientHeight:760,append(){}}),s=habitat.freshHabitat({flexible:true});
  view.update(s,{yaw:0,distance:6.5,active:true},10);let family,memory;scene.traverse(o=>{if(o.userData.kind==='family-response')family=o;if(o.userData.kind==='water-memory')memory=o;});
@@ -110,7 +111,7 @@ test('family uses improved water access, pauses with play, and the old water mar
 test('M1 renderer distinguishes stakes, open framework, packed faces and sealing mud without changing water rules',async()=>{
  let scene;
  class Renderer{constructor(){this.domElement={};}setPixelRatio(){}setSize(){}render(s){scene=s;}dispose(){}}
- const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
+ const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,...flow,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
  const code=(await readFile(new URL('../playtest/explore-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createExploreScene','function createExploreScene');
  vm.runInContext(code,context);const view=context.createExploreScene({clientWidth:900,clientHeight:760,append(){}});
  let s=habitat.freshDamLab({construction:true});s=placement.commitDam(s,placement.makeDamPlan(s,{x:-6,z:-3},{x:6,z:-3},1).dam).state;
@@ -124,7 +125,7 @@ test('M1 renderer distinguishes stakes, open framework, packed faces and sealing
 test('deep Willow cut camera reproduction never fades whole ground tiles or changes the saved world',async()=>{
  let scene;
  class Renderer{constructor(){this.domElement={};}setPixelRatio(){}setSize(){}render(s){scene=s;}dispose(){}}
- const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
+ const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,...flow,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
  const code=(await readFile(new URL('../playtest/explore-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createExploreScene','function createExploreScene');
  vm.runInContext(code,context);const view=context.createExploreScene({clientWidth:1024,clientHeight:620,append(){}});
  const s={...habitat.freshHabitat(),x:-7,z:1,channels:{west:2,east:0}},before=JSON.stringify(s);let time=0;
@@ -149,7 +150,7 @@ test('deep Willow cut camera reproduction never fades whole ground tiles or chan
 
 test('compatibility terrain obstruction uses a local player marker rather than transparent ground',async()=>{
  class UnavailableRenderer{constructor(){throw new Error('No WebGL');}}
- const context=vm.createContext({THREE:{...Three,WebGLRenderer:UnavailableRenderer},...rules,...habitat,...placement,...journey,...construction,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
+ const context=vm.createContext({THREE:{...Three,WebGLRenderer:UnavailableRenderer},...rules,...habitat,...placement,...journey,...construction,...flow,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
  const code=(await readFile(new URL('../playtest/explore-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createExploreScene','function createExploreScene');
  vm.runInContext(code,context);const container={clientWidth:900,clientHeight:760,append(){},innerHTML:''},view=context.createExploreScene(container);
  const s={...habitat.freshHabitat(),x:10,z:8};let time=0;
@@ -163,7 +164,7 @@ test('compatibility terrain obstruction uses a local player marker rather than t
 test('unchanged loose supplies resettle after excavation and water changes without rebuilding or spending stock',async()=>{
  let scene;
  class Renderer{constructor(){this.domElement={};}setPixelRatio(){}setSize(){}render(s){scene=s;}dispose(){}}
- const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
+ const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,...flow,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
  const code=(await readFile(new URL('../playtest/explore-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createExploreScene','function createExploreScene');
  vm.runInContext(code,context);const view=context.createExploreScene({clientWidth:1024,clientHeight:620,append(){}});
  const s=habitat.freshHabitat({construction:true});s.loose=[{x:-6,z:0,wood:2,food:0,mud:0},{x:-5,z:0,wood:0,food:0,mud:2},{x:-6,z:1,wood:1,food:1,mud:0}];
@@ -185,7 +186,7 @@ test('unchanged loose supplies resettle after excavation and water changes witho
 test('packed mud caps are separated from water and the family mud face shares log fading',async()=>{
  let scene;
  class Renderer{constructor(){this.domElement={};}setPixelRatio(){}setSize(){}render(s){scene=s;}dispose(){}}
- const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
+ const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,...flow,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
  const code=(await readFile(new URL('../playtest/explore-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createExploreScene','function createExploreScene');
  vm.runInContext(code,context);const view=context.createExploreScene({clientWidth:1024,clientHeight:620,append(){}});
  let s=habitat.freshHabitat({construction:true});s.x=0;s.z=8;let time=0;
@@ -211,7 +212,7 @@ assert.equal(JSON.stringify(s),before);view.dispose();
 test('a reduced-motion preference change applies live: body bob stops and resumes without recreating the scene',async()=>{
  let scene,reduce=false;const changes=[];
  class Renderer{constructor(){this.domElement={};}setPixelRatio(){}setSize(){}render(s){scene=s;}dispose(){}}
- const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,devicePixelRatio:1,window:{matchMedia:()=>({get matches(){return reduce;},addEventListener:(type,fn)=>changes.push(fn)})},ResizeObserver:class{observe(){}}});
+ const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,...flow,devicePixelRatio:1,window:{matchMedia:()=>({get matches(){return reduce;},addEventListener:(type,fn)=>changes.push(fn)})},ResizeObserver:class{observe(){}}});
  const code=(await readFile(new URL('../playtest/explore-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createExploreScene','function createExploreScene');
  vm.runInContext(code,context);const view=context.createExploreScene({clientWidth:900,clientHeight:760,append(){}}),s={...habitat.freshHabitat()};
  const step=time=>{view.update(s,{yaw:0,distance:6.5,moving:true},time);let body;scene.traverse(o=>{if(o.name==='beaver-body'&&!o.parent.userData.kind)body=o;});return body.position.y;};
@@ -224,7 +225,7 @@ test('a reduced-motion preference change applies live: body bob stops and resume
 async function foundingScene(){
  let scene;
  class Renderer{constructor(){this.domElement={};}setPixelRatio(){}setSize(){}render(s){scene=s;}dispose(){}}
- const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
+ const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,...flow,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
  const code=(await readFile(new URL('../playtest/explore-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createExploreScene','function createExploreScene');
  vm.runInContext(code,context);const view=context.createExploreScene({clientWidth:900,clientHeight:760,append(){}}),[meadow,bend]=rules.SITES;
  const s={...habitat.freshHabitat({flexible:true,construction:true}),x:bend.x,z:bend.z+2};view.update(s,{yaw:0,distance:6.5,moving:false},16.667);
@@ -266,7 +267,7 @@ test('digging the bend shows its entrance mouth at the approach',async()=>{
 test('elevation cues follow actual excavation and water while dry-bank geometry stays fixed',async()=>{
  let scene;
  class Renderer{constructor(){this.domElement={};}setPixelRatio(){}setSize(){}render(s){scene=s;}dispose(){}}
- const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
+ const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,...flow,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
  const code=(await readFile(new URL('../playtest/explore-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createExploreScene','function createExploreScene');
  vm.runInContext(code,context);const view=context.createExploreScene({clientWidth:1024,clientHeight:620,append(){}}),s=habitat.freshHabitat();let time=0;
  view.update(s,{yaw:0,distance:6.5},time+=17);const banks=[];scene.traverse(o=>{if(o.isMesh&&o.material.vertexColors)banks.push(o);});
@@ -286,7 +287,7 @@ test('elevation cues follow actual excavation and water while dry-bank geometry 
 test('creek-facing lodge mouth follows the shared access probe and excavated bed without relocating the lodge',async()=>{
  let scene;
  class Renderer{constructor(){this.domElement={};}setPixelRatio(){}setSize(){}render(s){scene=s;}dispose(){}}
- const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
+ const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,...flow,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
  const code=(await readFile(new URL('../playtest/explore-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createExploreScene','function createExploreScene');
  vm.runInContext(code,context);const view=context.createExploreScene({clientWidth:1024,clientHeight:620,append(){}}),s=habitat.freshHabitat();let time=0;
  view.update(s,{yaw:0,distance:6.5},time+=17);let entrance;scene.traverse(o=>{if(o.userData.kind==='lodge-entrance')entrance=o;});assert.ok(entrance.visible);
@@ -294,4 +295,22 @@ test('creek-facing lodge mouth follows the shared access probe and excavated bed
  s.entrance=1;const before=JSON.stringify(s);view.update(s,{yaw:0,distance:6.5},time+=17);scene.updateMatrixWorld(true);
  assert.ok(entrance.position.y<dryHeight);assert.equal(entrance.position.y,rules.groundHeight(rules.LODGE_APPROACH.x,rules.LODGE_APPROACH.z,s));
  const bounds=new Three.Box3().setFromObject(entrance);assert.ok(bounds.max.y<rules.waterLevel(rules.LODGE_APPROACH.x,rules.LODGE_APPROACH.z,s),'protected entrance mouth is submerged');assert.equal(JSON.stringify(s),before);view.dispose();
+});
+
+test('high water is drawn as a murkier, wider surface and returns to the normal creek color when it falls',async()=>{
+ let scene;
+ class Renderer{constructor(){this.domElement={};}setPixelRatio(){}setSize(){}render(s){scene=s;}dispose(){}}
+ const context=vm.createContext({THREE:{...Three,WebGLRenderer:Renderer},...rules,...habitat,...placement,...journey,...construction,...flow,devicePixelRatio:1,window:{matchMedia:()=>({matches:true})},ResizeObserver:class{observe(){}}});
+ const code=(await readFile(new URL('../playtest/explore-scene.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'').replace('export function createExploreScene','function createExploreScene');
+ vm.runInContext(code,context);const view=context.createExploreScene({clientWidth:900,clientHeight:760,append(){}});
+ const s=habitat.freshHabitat({flexible:true,construction:true});s.x=-4;s.z=0;
+ const tiles=()=>{const out=[];scene.traverse(o=>{if(o.isMesh&&o.visible&&o.geometry.type==='PlaneGeometry'&&o.geometry.parameters.width===1)out.push(o);});return out;};
+ view.update(s,{yaw:0,distance:6.5},10);const normal=tiles();
+ assert.ok(normal.length>0);assert.ok(normal.every(o=>o.material.color.getHexString()==='448f9f'),'normal creek color');
+ const count=normal.length;
+ view.update({...s,day:8},{yaw:0,distance:6.5},30);const high=tiles();
+ assert.ok(high.every(o=>o.material.color.getHexString()==='7b8f66'),'high water is tinted');assert.ok(high.length>count,'high water covers more tiles near the player');
+ assert.ok(high.some(o=>Math.abs(o.position.y-1.22)<1e-6||Math.abs(o.position.y-1.1)<1e-6),'tiles sit at the staged peak');
+ view.update({...s,day:9},{yaw:0,distance:6.5},50);
+ assert.equal(tiles().length,count);assert.ok(tiles().every(o=>o.material.color.getHexString()==='448f9f'),'the color returns with normal flow');view.dispose();
 });

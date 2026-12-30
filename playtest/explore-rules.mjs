@@ -1,4 +1,5 @@
 import {solveBarrierWater} from './dam-water.mjs';
+import {flowProfile} from './flow-rules.mjs';
 // Authored movement playground. Distances and speeds are game units.
 export const BOUNDS=24;
 export const LODGE={id:'lodge',name:'Family lodge',x:-7,z:6};
@@ -6,9 +7,10 @@ export const LODGE_APPROACH={x:-2.2,z:6};
 export const GROVE={id:'grove',name:'Branch grove',x:7,z:-4};
 export const LANDING={id:'landing',name:'Low-bank crossing',x:2,z:-4};
 // Authored shelter sites for founding a second home. The meadow needs a new dam; the bend reaches the creek by digging.
+// The den sits beyond its dig blend so the hollow stops at the den's footprint.
 export const SITES=[
  {id:'meadow',name:'Meadow bank',x:-6.9,z:-7,approach:{x:-4.88,z:-7},dig:false},
- {id:'bend',name:'Deep bend den',x:7.5,z:11,approach:{x:6,z:11},dig:true}
+ {id:'bend',name:'Deep bend den',x:8.5,z:11.5,approach:{x:6,z:11},dig:true}
 ];
 export function siteById(id){return SITES.find(p=>p.id===id);}
 export function activeHome(s){const site=s?.founding?.home?siteById(s.founding.home):null;return site||{id:'lodge',name:LODGE.name,x:LODGE.x,z:LODGE.z,approach:LODGE_APPROACH};}
@@ -35,30 +37,31 @@ export function groundHeight(x,z,s){
    bed=Math.min(bed,bed+(floor-bed)*blend);
   }
    if(s.entrance)bed=excavate(bed,x,z,LODGE_APPROACH);
-   if(s.founding?.sites?.bend.dug)bed=excavate(bed,x,z,siteById('bend').approach);
+    if(s.founding?.sites?.bend.dug)bed=excavate(bed,x,z,siteById('bend').approach,1.4);
+   }
+   return bed;
   }
-  return bed;
-}
-function excavate(bed,x,z,point){const d=Math.hypot(x-point.x,z-point.z);return Math.min(bed,bed+(-.6-bed)*(1-smooth((d-.5)/1.8)));}
+ function excavate(bed,x,z,point,reach=1.8){const d=Math.hypot(x-point.x,z-point.z);return Math.min(bed,bed+(-.6-bed)*(1-smooth((d-.5)/reach)));}
 const waterCache=new Map();
 export function creekWater(s){
  if(s?.version!==2)return null;
- const dry=s.day%6>=4||s.day%6===0,key=JSON.stringify([s.dam,s.channels.west,s.channels.east,s.entrance,s.founding?.sites?.bend.dug||0,dry,!!s.flexible,s.placedDam?.sections.map(p=>[p.a,p.b,p.level])]);
+ const profile=flowProfile(s.day),key=JSON.stringify([s.dam,s.channels.west,s.channels.east,s.entrance,s.founding?.sites?.bend.dug||0,profile.regime,profile.step,!!s.flexible,s.placedDam?.sections.map(p=>[p.a,p.b,p.level])]);
  if(waterCache.has(key))return waterCache.get(key);
  if(s.flexible){
-  const sections=[...(s.placedDam?.sections||[])];
-  if(s.dam)sections.push({a:{x:-9,z:10},b:{x:9,z:10},level:s.dam});
-  const result={...solveBarrierWater({height:(x,z)=>groundHeight(x,z,s),baseHeight:(x,z)=>groundHeight(x,z),sections,dry}),key};
-  result.surface=result.wet.get('0,0')??0;if(waterCache.size>30)waterCache.clear();waterCache.set(key,result);return result;
- }
- const surface=[.12,.4,.68][s.dam]-(dry?.25:0),wet=new Map(),queue=[[0,0]],seen=new Set();
- for(let i=0;i<queue.length;i++){
-  const [x,z]=queue[i],k=x+','+z;if(seen.has(k))continue;seen.add(k);
-  if(Math.abs(x)>23||z< -23||z>=10||groundHeight(x+.5,z+.5,s)>=surface)continue;
-  wet.set(k,surface);queue.push([x+1,z],[x-1,z],[x,z+1],[x,z-1]);
- }
- // The downstream stream remains fed. Retained pond water cannot cross the dam.
- for(let z=10;z<24;z++)for(let x=-24;x<24;x++)if(groundHeight(x+.5,z+.5,s)<0)wet.set(x+','+z,0);
+   const sections=[...(s.placedDam?.sections||[])];
+   if(s.dam)sections.push({a:{x:-9,z:10},b:{x:9,z:10},level:s.dam});
+   const result={...solveBarrierWater({height:(x,z)=>groundHeight(x,z,s),baseHeight:(x,z)=>groundHeight(x,z),sections,profile}),key};
+   result.surface=result.wet.get('0,0')??0;if(waterCache.size>30)waterCache.clear();waterCache.set(key,result);return result;
+  }
+  // The simple pond shares the solver's profile: the crest surface or the shifted creek, whichever is higher.
+  const surface=Math.max([.12,.4,.68][s.dam]+profile.spill,.12+profile.up),wet=new Map(),queue=[[0,0]],seen=new Set();
+  for(let i=0;i<queue.length;i++){
+   const [x,z]=queue[i],k=x+','+z;if(seen.has(k))continue;seen.add(k);
+   if(Math.abs(x)>23||z< -23||z>=10||groundHeight(x+.5,z+.5,s)>=surface)continue;
+   wet.set(k,surface);queue.push([x+1,z],[x-1,z],[x,z+1],[x,z-1]);
+  }
+  // The downstream stream remains fed. Retained pond water cannot cross the dam.
+  for(let z=10;z<24;z++)for(let x=-24;x<24;x++)if(groundHeight(x+.5,z+.5,s)<profile.down)wet.set(x+','+z,profile.down);
  const result={key,surface,wet};if(waterCache.size>30)waterCache.clear();waterCache.set(key,result);return result;
 }
 export function waterLevel(x,z,s){return s?.version===2?creekWater(s).wet.get(Math.floor(x)+','+Math.floor(z)):0;}
