@@ -1,4 +1,4 @@
-import {groundHeight,creekWater,LODGE_APPROACH} from './explore-rules.mjs?v=lodge-access-1';
+import {groundHeight,creekWater,LODGE_APPROACH} from './explore-rules.mjs';
 import {CRESTS} from './dam-water.mjs';
 import {knownWet,knowledgeSummary,ageRange} from './knowledge-rules.mjs';
 

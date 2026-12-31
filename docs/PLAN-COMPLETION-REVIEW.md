@@ -80,7 +80,7 @@ Status here describes implementation separately from capture. Every row is captu
 | Items requiring input versus research/review | Classified | Roadmap decision register; implementation-plan final sections |
 | Create roadmap | Complete planning artifact | ROADMAP.md |
 | Complete roadmap + generation + material realism plans | Completed by this follow-up | Three linked deliverables above; runtime issues remain open |
-| Improve gameplay and the overarching UX while staying browser-first; one main mode for ages 8–10+ | Planning adopted 2026-12-28; implementation not started | [Engagement roadmap](design/engagement-roadmap.md); #23–#28; recorded M2 deviation in [ROADMAP](ROADMAP.md) |
+| Improve gameplay and the overarching UX while staying browser-first; one main mode for ages 8–10+ | Planning adopted 2026-12-28; slices #23–#28 implemented 2026-12-28..30 (see the [register](IMPLEMENTATION-BACKLOG.md)); player/device validation open | [Engagement roadmap](design/engagement-roadmap.md); recorded M2 deviation in [ROADMAP](ROADMAP.md) |
 
 ## Gaps found and corrected
 

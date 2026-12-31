@@ -1,4 +1,4 @@
-> Implementation status: [Willow Cove opening](../../playtest/WILLOW-COVE.md) records the current bounded Creekside implementation. This design document includes broader proposals, including later founding/colony progression, that are not implemented.
+> Implementation status: [Willow Cove opening](../../playtest/WILLOW-COVE.md) records the current bounded Creekside implementation. This design document includes broader proposals: a bounded founding slice is implemented ([record](../../playtest/FOUNDING-ARC.md)), while colony progression and the fuller sequence below are not.
 
 > Status audit (2026-11-11): this broader design remains proposed. Some bounded experiments now exist; see the [current discussion register](../IMPLEMENTATION-BACKLOG.md) before treating any part as implemented or scheduling work. Current experiment records govern their own rules.
 

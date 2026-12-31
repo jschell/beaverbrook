@@ -6,7 +6,7 @@
 
 The complete planning package consists of [roadmap](ROADMAP.md), [procedural generation implementation plan](design/procedural-generation-plan.md), [building materials/realism plan](design/building-materials-and-realism-plan.md), and [request-by-request coverage review](PLAN-COMPLETION-REVIEW.md). All are planning artifacts; feature implementation and player/device validation remain tracked separately.
 
-The [engagement roadmap](design/engagement-roadmap.md) (2026-12-28) sequences the next gameplay and UX phases inside the roadmap: readable HUD basics and a safe save restore, a founding arc in the main mode, one telegraphed flood pulse, a home held through a full dry cycle, authored family scenes and bounded stale information. It records the decisions behind that order, known weaknesses and one deviation from the M2 dependency. It is planning; each phase's implementation status is tracked separately in the register. Its six slices, [HUD basics and safe save restore](../playtest/HUD-BASICS.md), the [founding arc](../playtest/FOUNDING-ARC.md), the [high-water pulse](../playtest/FLOOD-PULSE.md), the [dry-cycle hold](../playtest/DRY-HOLD.md), [authored family scenes](../playtest/FAMILY-SCENES.md) and [remembered conditions on the map](../playtest/STALE-MAP.md), are implemented; fresh-player and device validation are not.
+The [engagement roadmap](design/engagement-roadmap.md) (2026-12-28) sequenced the next gameplay and UX phases inside the roadmap: readable HUD basics and a safe save restore, a founding arc in the main mode, one telegraphed flood pulse, a home held through a full dry cycle, authored family scenes and bounded stale information. It records the decisions behind that order, known weaknesses and one deviation from the M2 dependency. Its six slices, [HUD basics and safe save restore](../playtest/HUD-BASICS.md), the [founding arc](../playtest/FOUNDING-ARC.md), the [high-water pulse](../playtest/FLOOD-PULSE.md), the [dry-cycle hold](../playtest/DRY-HOLD.md), [authored family scenes](../playtest/FAMILY-SCENES.md) and [remembered conditions on the map](../playtest/STALE-MAP.md), are implemented; fresh-player and device validation are not. A maintenance record covers [module identity and atomic cache busting](../playtest/MODULE-IDENTITY.md) (2026-12-30).
 
 Start with the [roadmap](ROADMAP.md) for staged scope and completion gates. [Environment and resource parameters](design/environment-and-resource-parameters.md) develops generated environmental challenges and evidence-backed construction-material roles; these remain proposals.
 
@@ -14,7 +14,7 @@ Start with the [roadmap](ROADMAP.md) for staged scope and completion gates. [Env
 
 ## M1 construction implementation
 
-[Wood, framework and sealing mud](../playtest/M1-CONSTRUCTION.md) records the first bounded M1 slice: finite mud banks, local material delivery, depth/span costs, framework versus packed crest, natural-bank support and save upgrades. 116 tests pass. Collision, true filling/flow, broader hauling balance and human/native-device validation remain open.
+[Wood, framework and sealing mud](../playtest/M1-CONSTRUCTION.md) records the first bounded M1 slice: finite mud banks, local material delivery, depth/span costs, framework versus packed crest, natural-bank support and save upgrades. 116 tests passed at that record; the [register](IMPLEMENTATION-BACKLOG.md) tracks later counts. Collision, true filling/flow, broader hauling balance and human/native-device validation remain open.
 
 ## Flexible dam placement demo
 

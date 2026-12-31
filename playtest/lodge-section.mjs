@@ -1,4 +1,4 @@
-import {LODGE,LODGE_APPROACH,groundHeight,waterLevel} from './explore-rules.mjs?v=lodge-access-1';
+import {LODGE,LODGE_APPROACH,groundHeight,waterLevel} from './explore-rules.mjs';
 import {homeStatus} from './habitat-rules.mjs';
 import {chamberOutlook} from './flood-rules.mjs';
 // An explanatory section, not a traversable tunnel or a new access predicate.

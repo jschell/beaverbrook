@@ -16,7 +16,7 @@ Help an established family → found a suitable home → develop connected settl
 
 All three requested planning deliverables are complete for review: this roadmap, [procedural generation plan](design/procedural-generation-plan.md), and [building materials/realism plan](design/building-materials-and-realism-plan.md). [Request coverage review](PLAN-COMPLETION-REVIEW.md) validates capture against the available last-two-day discussions. Complete planning does not mean implemented or player-validated features.
 
-The [engagement roadmap](design/engagement-roadmap.md) (2026-12-28) sequences the next gameplay and UX phases inside this milestone map. It is planning, not implementation, and does not change the gates below.
+The [engagement roadmap](design/engagement-roadmap.md) (2026-12-28) sequenced the gameplay and UX phases inside this milestone map. Its six slices are implemented 2026-12-28..30 (see the [register](IMPLEMENTATION-BACKLOG.md)); this does not change the gates below, and player/device validation remains open.
 
 | Decision | Needed by | Current working direction | Resolution path |
 |---|---|---|---|
@@ -31,11 +31,11 @@ These are tracked design decisions, not reasons to stop already authorized inves
 
 ## Current baseline
 
-Willow Cove/Creekside is the default direct-control opening: harvesting, local hauling, family supplies, an inherited lodge/dam, two authored channel cuts, one new flexible dam project, repeating normal/dry flow and continued play after one fed low-water night. The adult and kit provide authored feedback, not worker AI.
+Willow Cove/Creekside is the default direct-control opening: harvesting, local hauling, family supplies, an inherited lodge/dam, two authored channel cuts, one new flexible dam project, an 8-day weather cycle (normal, low water, a two-day high-water pulse), a founding arc with two shelter sites and a family move, cards and family scenes for its outcomes, last-seen water and supplies on the map, and continued play after fed low-water nights. The adult and kit provide authored feedback, not worker AI.
 
 First Reach separately demonstrates queued work, several built structures, household relocation, alternative settlement strategies and high-water adaptation. Shrub Seasons separately demonstrates richer patch recovery and remembered resources. These do not yet form one unified main game or save.
 
-Recorded baseline: 103 automated tests and compatibility-renderer browser checks. Human enjoyment, age suitability, native WebGL and real-phone results remain unverified.
+Recorded baseline: 103 automated tests at the 2026-11-11 audit; the [register](IMPLEMENTATION-BACKLOG.md) tracks later counts, currently 184, with both-renderer browser checks. Human enjoyment, age suitability, native WebGL and real-phone results remain unverified.
 
 ## Milestone map
 
@@ -43,7 +43,7 @@ Recorded baseline: 103 automated tests and compatibility-renderer browser checks
 |---|---|---|---|
 | M0: Trust the world | Movement, water, home and family communicate consistent state | In progress | Investigate white flash; clarify lodge/entrance and family; verify essential camera/controls on target devices |
 | M1: Help the family | Choose how to gather, transport and build through low water | Construction slice implemented; collision/balance/validation open | Two meaningful approaches, understandable physical feedback and observed player comprehension/appeal |
-| M2: Found a home | Explore, assess and establish another suitable home | Proposed integration; phase plan registered 2026-12-28, not started | One persistent main-mode founding/recovery path, with viable alternatives and an explicit control model |
+| M2: Found a home | Explore, assess and establish another suitable home | Bounded founding arc implemented 2026-12-29 ([#24](https://github.com/jschell/beaverbrook/issues/24); [record](../playtest/FOUNDING-ARC.md)); alternatives, payoff and control model open | One persistent main-mode founding/recovery path, with viable alternatives and an explicit control model |
 | M3: Develop settlements | Link homes, water and supplies at larger scale | Deferred design | Adopt household/control scope; demonstrate useful network choices without overwhelming repetitive labor |
 | M4: Varied environmental scenarios | Apply familiar rules in different reaches and conditions | Proposal; research can start now | Supported parameterized content with discoverable clues, legal solution witnesses and recovery |
 

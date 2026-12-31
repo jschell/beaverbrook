@@ -14,7 +14,7 @@ Completed planning package: [roadmap](docs/ROADMAP.md), [procedural generation](
 
 [Discussion and implementation backlog](docs/IMPLEMENTATION-BACKLOG.md) is the current status index, including resolved/superseded discussions and G01–G21. [GitHub issues](https://github.com/jschell/beaverbrook/issues) track actionable work and acceptance evidence.
 
-The [engagement roadmap](docs/design/engagement-roadmap.md) (2026-12-28) sequences the next gameplay and UX phases — readable HUD basics, a founding arc in the main mode, a flood pulse and later enrichment — for players around ages 8–10+. It is planning, not implemented behavior.
+The [engagement roadmap](docs/design/engagement-roadmap.md) (2026-12-28) sequenced the gameplay and UX phases for players around ages 8–10+: readable HUD basics, a founding arc in the main mode, a telegraphed flood pulse, a home held through a dry cycle, authored family scenes and bounded stale information. All six slices are implemented with [records](docs/README.md); fresh-player and device validation remain open, and no phase claims enjoyment.
 
 ## Start here
 

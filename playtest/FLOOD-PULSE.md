@@ -18,7 +18,7 @@ Status: implemented in rules, HUD, card text and scene tint. Numbers are authore
 
 The cycle is now 8 days. Days 1–6 are unchanged from before, so the first-night card, the low-water outcome and the founding kit's ask keep their day arithmetic. The pulse rises in two staged steps on days 7 and 8 and falls overnight. **Staged amplitude only:** the water solver computes no velocity, current, discharge or damage, and nothing here adds them. The scene tints the surface murkier on pulse days as a cue.
 
-The move cooldown, which the 2026-12-28 decision set at one move per 6-day weather cycle, keeps its 6 days (`MOVE_COOLDOWN_DAYS`) and is no longer tied to the weather cycle length. One effect: a family that moved in on any day of days 1–6 may move back to the lodge on day 7, the rise day, which is what makes "move back until it passes" a real strategy.
+The move cooldown, which the 2026-12-28 decision set at one move per 6-day weather cycle, keeps its 6 days (`MOVE_COOLDOWN_DAYS`) and is no longer tied to the weather cycle length. One effect: a family that moved in on any day of days 1–6 may move back to the lodge on day 7, the rise day, which is what makes "move back until it passes" a real strategy. Both consequences — the 8-day cycle and the decoupled cooldown — await the user's confirmation (asked with [#25](https://github.com/jschell/beaverbrook/issues/25)).
 
 ## Player decision, consequence and recovery
 

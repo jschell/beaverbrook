@@ -128,7 +128,7 @@ Status: implemented 2026-12-30 as a bounded slice. See the [implementation recor
 2. Dominance. If the inherited home can be made fully viable with what already works, founding is optional. It is acceptable as an optional goal only if its payoff is felt: a second home that is visibly the player's own and shortens some trip.
 3. Cooldown unit. "Weather cycle" is not a word the UI teaches. Phase 1 states the wait in days.
 4. Evidence. No fresh player has played. Every phase here is a hypothesis until #7 runs.
-5. Module identity. Cache-busting query strings currently load `explore-rules.mjs` twice in the browser. This is harmless while rules are pure and becomes a hazard the moment any module holds state.
+5. Module identity. Cache-busting query strings loaded `explore-rules.mjs` twice in the browser. Resolved 2026-12-30: source imports are now canonical plain URLs and the build stamps one release tag across the whole module graph ([record](../../playtest/MODULE-IDENTITY.md)), so each module has one URL and one instance, water cache included.
 
 ## Recorded deviation
 
@@ -137,6 +137,8 @@ The [roadmap](../ROADMAP.md) states that M2 depends on a readable M0 and a teste
 Accepted risks: founding rests on collision behavior a player may read as fake; water may still change abruptly at the reward moment; no player evidence supports the arc.
 
 Exit criterion: the founding arc does not become the default Pages entry until #1 is confirmed on the affected device and #4 is dispositioned. The gate text is unchanged and is not treated as passed.
+
+2026-12-30: the user authorized pushing and deploying the implemented slices to GitHub Pages while #1 and #4 remained open, after being told the exit criterion; the gate above stays unmet and unwaived in text. The founding arc ships inside the existing default entry (it appears after the first low-water outcome), which is how the user framed the authorization.
 
 ## Deferred
 

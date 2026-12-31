@@ -1,4 +1,4 @@
-import {buildSurvey} from './survey-view.mjs?v=survey-2';
+import {buildSurvey} from './survey-view.mjs';
 import {BOUNDS,groundHeight,creekWater,LODGE} from './explore-rules.mjs';
 import {makeDamPlan,previewDam,commitDam,extendDam,CRESTS} from './dam-placement.mjs';
 import {knownWater,baselineNote} from './knowledge-rules.mjs';

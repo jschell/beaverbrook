@@ -44,4 +44,4 @@ Limits: this is one desktop headless Chromium, not a device. It used mouse and k
 
 ## Next work
 
-Native iPad checks from the iPad layout review with the larger text (#17, #15), then the founding arc's rules and ledger slice ([#24](https://github.com/jschell/beaverbrook/issues/24)).
+Native iPad checks from the iPad layout review with the larger text (#17, #15), and the fresh-player validation (#7), are the open follow-ups; the engagement-roadmap slices that followed are recorded separately.

@@ -1,6 +1,6 @@
 import {MUD_BANKS} from './construction-rules.mjs';
 import * as THREE from './vendor/three.module.js';
-import {BOUNDS,TREES,LODGE,LODGE_APPROACH,GROVE,LANDING,groundHeight,movementMode,cameraBoom,dampCamera,creekWater,waterLevel,CHANNELS,SITES,activeHome} from './explore-rules.mjs?v=lodge-access-1';
+import {BOUNDS,TREES,LODGE,LODGE_APPROACH,GROVE,LANDING,groundHeight,movementMode,cameraBoom,dampCamera,creekWater,waterLevel,CHANNELS,SITES,activeHome} from './explore-rules.mjs';
 
 import {familyOutlook} from './journey-rules.mjs';
 import {regimeOfDay} from './flow-rules.mjs';
