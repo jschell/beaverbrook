@@ -158,7 +158,7 @@ test('a save without observations is remembered as seen now, damaged observation
 
 test('the planner names its baseline and draws the shoreline as last seen',()=>{
   const nodes=new Map(),ctx=new Proxy({},{get:()=>()=>{}});
-  const element=()=>({value:'',hidden:false,checked:true,disabled:false,textContent:'',children:[],addEventListener(){},append(o){this.children.push(o);},replaceChildren(){this.children=[];},getContext:()=>ctx,focus(){},querySelectorAll:()=>[],setAttribute(){}});
+  const element=()=>({value:'',hidden:false,checked:true,disabled:false,textContent:'',children:[],listeners:{},addEventListener(type,handler){this.listeners[type]=handler;},append(o){this.children.push(o);},replaceChildren(){this.children=[];},getContext:()=>ctx,focus(){},querySelectorAll:()=>[],setAttribute(){}});
   const prior=globalThis.document;globalThis.document={getElementById:id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},createElement:element};
   try{
     let {s}=lowDam();s.known.meadow=true;s.explored['6,4']=true;
@@ -181,18 +181,40 @@ test('the legend states the age of the hatched water it draws, and unknown place
   const wet=Object.keys(s.explored).find(key=>{const rec=waterRecord(s,key);return rec&&waterSeen(s,rec).stale&&rec.level!==null;});
   const dry=Object.keys(s.explored).find(key=>{const rec=waterRecord(s,key);return rec&&waterSeen(s,rec).stale&&rec.level===null;});
   assert.ok(wet&&dry,'a state with stale wet and dry records exists');
-  const view=knowledge.knowledgeSummary(s);
-  for(const [key,rec] of Object.entries(s.knowledge.water)){
-    const view=waterSeen(s,{level:rec[0],day:rec[1],era:rec[2]});
-    if(!view.stale)continue;rec[1]=rec[0]!==null?s.day-1:s.day-7;
+  const ages={...s,knowledge:{...s.knowledge,water:{...s.knowledge.water},stock:{...s.knowledge.stock}}};
+  for(const [key,rec] of Object.entries(ages.knowledge.water)){
+    const seen=waterSeen(s,{level:rec[0],day:rec[1],era:rec[2]});
+    if(!seen.stale)continue;
+    ages.knowledge.water[key]=[rec[0],rec[0]!==null?s.day-1:s.day-7,rec[2]];
   }
-  const mixed=knowledge.knowledgeSummary(s);
+  const mixed=knowledge.knowledgeSummary(ages);
   assert.deepEqual([mixed.wetMinAge,mixed.wetMaxAge],[1,1],'wet ages are tracked apart from dry ages');
   assert.deepEqual([mixed.minAge,mixed.maxAge],[1,7]);
-  assert.match(mapLegend(s),/○ Hatched water is remembered: seen 1 day ago; it may have changed\./);
-  assert.doesNotMatch(mapLegend(s),/seen 7 days ago/,'the hatched sentence never states a dry record\'s age');
-  delete s.knowledge.stock.willow;
-  const unknown=placeKnowledge(s,place(s,WILLOW));
+  assert.match(mapLegend(ages),/○ Hatched water is remembered: seen 1 day ago; it may have changed\./);
+  assert.doesNotMatch(mapLegend(ages),/seen 7 days ago/,'the hatched sentence never states a dry record\'s age');
+  delete ages.knowledge.stock.willow;
+  const unknown=placeKnowledge(ages,place(s,WILLOW));
   assert.deepEqual([unknown.unknown,unknown.status,unknown.text,unknown.amount],[true,'not seen yet','not seen yet',undefined]);
-  assert.equal(arrivalNotes({...s,x:WILLOW.x+6,z:WILLOW.z},travel({...s,x:WILLOW.x+6,z:WILLOW.z},WILLOW,2),habitat.knowledgePlaces(s)),null,'a never-seen place is not compared with a memory');
+  assert.equal(arrivalNotes({...ages,x:WILLOW.x+6,z:WILLOW.z},travel({...ages,x:WILLOW.x+6,z:WILLOW.z},WILLOW,2),habitat.knowledgePlaces(ages)),null,'a never-seen place is not compared with a memory');
+});
+
+test('typing dam coordinates debounces the full refresh',async()=>{
+  const nodes=new Map(),ctx=new Proxy({},{get:()=>()=>{}});
+  const element=()=>({value:'',hidden:false,checked:true,disabled:false,textContent:'',children:[],listeners:{},addEventListener(type,handler){this.listeners[type]=handler;},append(o){this.children.push(o);},replaceChildren(){this.children=[];},getContext:()=>ctx,focus(){},querySelectorAll:()=>[],setAttribute(){}});
+  const prior=globalThis.document;globalThis.document={getElementById:id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},createElement:element};
+  try{
+    let s=fresh();
+    for(let i=0;i<2;i++){s=travel(s,WILLOW);s=act(s,'browse');s=travel(s,LODGE);s=act(s,'store');}
+    s=travel(s,ASPEN);s=act(s,'dig');s=travel(s,LODGE);for(let i=0;i<3;i++)s=act(s,'rest');
+    s={...s,z:4};s.explored['6,4']=true;
+    nodes.set('dam-height',{...element(),value:'2'});
+    const planner=createDamPlanner({getState:()=>s,setState:next=>s=next,notify(){},onToggle(){}});
+    planner.toggle(true);
+    const before=nodes.get('dam-preview-note').textContent;
+    nodes.get('dam-a-x').value='-2';nodes.get('dam-a-x').listeners.input();
+    assert.equal(nodes.get('dam-preview-note').textContent,before,'a keystroke does not run the full refresh synchronously');
+    await new Promise(resolve=>setTimeout(resolve,200));
+    assert.notEqual(nodes.get('dam-preview-note').textContent,before,'the refresh lands once the hand settles');
+    planner.toggle(false);
+  }finally{globalThis.document=prior;}
 });

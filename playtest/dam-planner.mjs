@@ -57,8 +57,11 @@ export function createDamPlanner({getState,setState,notify,onToggle}){
   });
   draw();
  }
- function toggle(value=!open){open=value;el('dam-planner').hidden=!open;onToggle(open);if(open){clearFeedback();const s=getState(),z=Math.max(-16,Math.min(6,Math.round(s.z)));el('dam-a-x').value=-6;el('dam-b-x').value=6;el('dam-a-z').value=z;el('dam-b-z').value=z;refresh();el('dam-close').focus();}}
- for(const id of ['dam-a-x','dam-a-z','dam-b-x','dam-b-z','dam-height'])el(id).addEventListener('input',()=>{clearFeedback();refresh();});
+  function toggle(value=!open){open=value;el('dam-planner').hidden=!open;onToggle(open);if(open){clearFeedback();const s=getState(),z=Math.max(-16,Math.min(6,Math.round(s.z)));el('dam-a-x').value=-6;el('dam-b-x').value=6;el('dam-a-z').value=z;el('dam-b-z').value=z;refresh();el('dam-close').focus();}else clearTimeout(refreshTimer);}
+  // Typing coordinates refreshes the survey once the hand settles: a full refresh (preview water,
+  // survey drawing, counts) is tens of milliseconds and per-keystroke refresh made typing drag.
+  let refreshTimer=null;
+  for(const id of ['dam-a-x','dam-a-z','dam-b-x','dam-b-z','dam-height'])el(id).addEventListener('input',()=>{clearFeedback();clearTimeout(refreshTimer);refreshTimer=setTimeout(refresh,120);});
  for(const end of ['a','b'])el('dam-set-'+end).onclick=()=>{active=end;el('dam-pick-note').textContent='Tap the map to move bank '+end.toUpperCase()+'.';report('Tap the survey to set bank '+end.toUpperCase()+'.');};
  canvas.addEventListener('pointerdown',event=>{
   if(getState().placedDam)return;clearFeedback();const bounds=canvas.getBoundingClientRect();el('dam-'+active+'-x').value=Math.round((event.clientX-bounds.left)/bounds.width*48-24);el('dam-'+active+'-z').value=Math.round((event.clientY-bounds.top)/bounds.height*48-24);active=active==='a'?'b':'a';el('dam-pick-note').textContent='Next map click moves bank '+active.toUpperCase()+'.';refresh();

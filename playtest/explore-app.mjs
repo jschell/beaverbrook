@@ -52,8 +52,11 @@ const keys=new Set(),scene=createExploreScene(el('view'));
 el('renderer').textContent=scene.mode;
 const planner=createDamPlanner({getState:()=>state,setState:next=>{const justPlaced=!state.placedDam&&next.placedDam;state=next;if(justPlaced)selectedWork=nextDamWork(state)?.id||null;mapDirty=true;persist();updateHud();},notify:message,onToggle:value=>{planning=value;stopInput();for(const child of el('play').children)if(!['dam-planner','menu'].includes(child.id))child.inert=value;if(!value)el('view').focus();}});
 el('dam-button').onclick=()=>{if(!paused){toggleMap(false);planner.toggle();}};
-function persist(){if(holdSave)return;try{localStorage.setItem(saveKey,JSON.stringify(state));storage=true;}catch{storage=false;}el('save-state').textContent=storage?'':'Progress is not saving in this browser.';}
 function stopInput(){keys.clear();stick={x:0,y:0};stickPointer=null;lookPointer=null;lookDirection=0;el('stick-knob').style.transform='';}
+// Only a changed state object is serialized: the rules clone state on every move and action, so
+// identity marks dirt and the two-second tick no longer rewrites an unchanged creek.
+let persistedState=null;
+function persist(){if(holdSave)return;if(state===persistedState)return;try{localStorage.setItem(saveKey,JSON.stringify(state));storage=true;persistedState=state;}catch{storage=false;}el('save-state').textContent=storage?'':'Progress is not saving in this browser.';}
 function message(text,{persistent=false}={}){el('hint-panel').hidden=false;el('message').hidden=false;el('message').textContent=text;messageExpires=!persistent&&!lab&&state.journey.broughtHome?performance.now()+22000:Infinity;}
 function setPause(value){
   if(value&&!paused)pausedAt=performance.now();

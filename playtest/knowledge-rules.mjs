@@ -66,13 +66,27 @@ export function recalledWater(s,key){
   if(isLive(s,x+.5,z+.5)||!s.knowledge)return level;
   return s.knowledge.water[key]?s.knowledge.water[key][0]:level;
 }
+// Whole-map views are memoized per state object: the rules clone state on every move and action,
+// so identity is the revision. Callers must not mutate a state's knowledge or explored fields in
+// place; build a new state instead, or the memo will keep serving the earlier view.
+const waterMemo=new WeakMap(),wetMemo=new WeakMap(),summaryMemo=new WeakMap();
 export function knownWater(s){
-  const out=new Map();
-  for(const [key,flag] of Object.entries(s.explored||{}))if(flag)out.set(key,recalledWater(s,key));
+  let out=waterMemo.get(s);
+  if(!out){
+    out=new Map();
+    for(const [key,flag] of Object.entries(s.explored||{}))if(flag)out.set(key,recalledWater(s,key));
+    waterMemo.set(s,out);
+  }
   return out;
 }
-export const knownWet=s=>new Map([...knownWater(s)].filter(([,level])=>level!==null));
+export function knownWet(s){
+  let out=wetMemo.get(s);
+  if(!out){out=new Map([...knownWater(s)].filter(([,level])=>level!==null));wetMemo.set(s,out);}
+  return out;
+}
 export function knowledgeSummary(s){
+  let out=summaryMemo.get(s);
+  if(out)return out;
   let live=0,stale=0,staleWet=0,min=Infinity,max=0,wetMin=Infinity,wetMax=0,total=0;
   for(const [key,flag] of Object.entries(s.explored||{})){
     if(!flag)continue;total++;
@@ -83,7 +97,9 @@ export function knowledgeSummary(s){
     const age=ageOf(s,rec.day);stale++;min=Math.min(min,age);max=Math.max(max,age);
     if(rec.level!==null){staleWet++;wetMin=Math.min(wetMin,age);wetMax=Math.max(wetMax,age);}
   }
-  return {total,live,remembered:total-live,stale,staleWet,minAge:stale?min:0,maxAge:max,wetMinAge:staleWet?wetMin:0,wetMaxAge:staleWet?wetMax:0};
+  out={total,live,remembered:total-live,stale,staleWet,minAge:stale?min:0,maxAge:max,wetMinAge:staleWet?wetMin:0,wetMaxAge:staleWet?wetMax:0};
+  summaryMemo.set(s,out);
+  return out;
 }
 const range=(min,max)=>min===max?(min===0?'earlier today':min===1?'1 day ago':min+' days ago'):(min===0?'earlier today':min===1?'1 day':min+' days')+' to '+(max===1?'1 day':max+' days')+' ago';
 export const ageRange=sum=>range(sum.minAge,sum.maxAge);

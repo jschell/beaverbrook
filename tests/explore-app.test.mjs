@@ -15,8 +15,8 @@ import * as knowledge from '../playtest/knowledge-rules.mjs';
 import {lodgeSection} from '../playtest/lodge-section.mjs';
 import {damWorkSites,nextDamWork} from '../playtest/dam-work.mjs';
 
-// Boot the real Creekside entrypoint against a fake document and storage.
-// It verifies restore, persistence and HUD wiring; no rendering or layout is tested.
+// Boot the real Creekside entrypoint against a fake document, storage, clock and input.
+// It verifies restore, persistence, HUD wiring and the frame loop; no rendering or layout is tested.
 const KEY='beaverbrook-creekside-habitat-v2';
 let drawn=[];
 class Element{
@@ -27,20 +27,29 @@ class Element{
   getBoundingClientRect(){return {height:0,top:0,bottom:0,left:0,right:0,width:0};}
   getContext(){return new Proxy({},{get:(target,name)=>name==='fillText'?text=>drawn.push(String(text)):()=>{}});}
 }
+function contextObject(get,{storage=true,search='',raf,clock,handlers,writes}){
+  const memory={getItem:key=>get.store().get(key)??null,setItem:(key,value)=>{get.store().set(key,String(value));writes.count++;}};
+  const broken={getItem(){throw new Error('blocked');},setItem(){throw new Error('blocked');}};
+  return {...rules,...habitat,...journey,...placement,...construction,...founding,...flow,...flood,...familyScenes,...knowledge,lodgeSection,damWorkSites,nextDamWork,
+  createExploreScene:()=>({mode:'test',update(){},projectWorkSites:()=>[]}),createDamPlanner:()=>({toggle(){},previewState:null,open:false}),
+  document:{getElementById:get,createElement:()=>new Element('created'),addEventListener(){}},window:{addEventListener:(type,handler)=>{handlers[type]=handler;}},location:{search},URLSearchParams,structuredClone,
+  localStorage:storage?memory:broken,matchMedia:()=>({matches:false,addEventListener(){}}),ResizeObserver:class{observe(){}},
+  requestAnimationFrame:cb=>{raf.cb=cb;return 0;},performance:{now:()=>clock.now}};
+}
 async function boot({saved={},storage=true,search=''}={}){
   drawn=[];
   const nodes=new Map(),store=new Map(Object.entries(saved)),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
+  get.store=()=>store;
   const play=get('play');Object.defineProperty(play,'children',{get:()=>[...nodes.values()].filter(n=>n!==play)});
    for(const id of ['restore-note','chapter-moment','map-panel','dam-planner','work-direction','work-help','face-new','drop','nearby','family-scene'])get(id).hidden=true;
-  const memory={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,String(value))};
-  const broken={getItem(){throw new Error('blocked');},setItem(){throw new Error('blocked');}};
-   const context=vm.createContext({...rules,...habitat,...journey,...placement,...construction,...founding,...flow,...flood,...familyScenes,...knowledge,lodgeSection,damWorkSites,nextDamWork,
-   createExploreScene:()=>({mode:'test',update(){},projectWorkSites:()=>[]}),createDamPlanner:()=>({toggle(){},previewState:null,open:false}),
-   document:{getElementById:get,createElement:()=>new Element('created'),addEventListener(){}},window:{addEventListener(){}},location:{search},URLSearchParams,structuredClone,
-   localStorage:storage?memory:broken,matchMedia:()=>({matches:false,addEventListener(){}}),ResizeObserver:class{observe(){}},requestAnimationFrame:()=>0,performance:{now:()=>0}});
+  const raf={cb:null},clock={now:0},handlers={},writes={count:0};
+  const context=vm.createContext(contextObject(get,{storage,search,raf,clock,handlers,writes}));
   const source=(await readFile(new URL('../playtest/explore-app.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'');
   vm.runInContext(source,context);
-  return {get,store,drawn:()=>drawn};
+  const tick=(ms=50)=>{clock.now+=ms;raf.cb&&raf.cb(clock.now);};
+  const press=key=>handlers.keydown&&handlers.keydown({key,repeat:false,target:{closest:()=>null}});
+  const release=key=>handlers.keyup&&handlers.keyup({key});
+  return {get,store,drawn:()=>drawn,tick,press,release,writes:()=>writes.count};
 }
 const button=(get,label)=>get('local-actions').children.find(b=>b.textContent.startsWith(label));
 function oneLoadFromHome(){
@@ -241,4 +250,55 @@ test('the urgent-water clause rides the collapsed-panel goal line, and a wet cha
   button(get,'Rest until tomorrow').onclick();
   assert.doesNotMatch(get('goal-line').textContent,/Chamber wet|High water/,'normal water drops the urgent clause');
   assert.equal(get('supply-notes').open,true,'an opened disclosure is not forced closed again');
+});
+
+test('every name the app imports is defined in the boot context',async()=>{
+  const source=(await readFile(new URL('../playtest/explore-app.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n');
+  const names=[];
+  for(const line of source.split('\n')){
+    const match=/^import\s+(.+?)\s+from\s+['"][^'"]+['"];?$/.exec(line);if(!match)continue;
+    const namespace=/^\*\s+as\s+(\S+)$/.exec(match[1]);if(namespace){names.push(namespace[1]);continue;}
+    for(const part of match[1].replace(/[{}]/g,'').split(',')){const name=part.trim().split(/\s+as\s+/).pop();if(name)names.push(name);}
+  }
+  assert.ok(names.length>40,'the import scan found the app imports ('+names.length+')');
+  const get=id=>id;get.store=()=>new Map();
+  const context=contextObject(get,{raf:{},clock:{},handlers:{},writes:{count:0}});
+  for(const name of names)assert.ok(name in context,'the boot context is missing "'+name+'" — spread its module into contextObject()');
+});
+
+test('frame() drives movement, the arrival note and the save throttle; nothing saves while nothing changes',async()=>{
+  const meadow=rules.SITES.find(p=>p.id==='meadow'),lodge={x:-7,z:4.4};
+  const travel=(s,p,threshold=.6)=>{for(let i=0;i<2400&&Math.hypot(s.x-p.x,s.z-p.z)>threshold;i++)s=habitat.habitatMove(s,{x:p.x-s.x,z:p.z-s.z},.05);assert.ok(Math.hypot(s.x-p.x,s.z-p.z)<=threshold,'reached '+JSON.stringify(p));return s;};
+  const act=(s,id)=>{const result=habitat.habitatAction(s,id);assert.notEqual(result.state,s,result.message);return result.state;};
+  let s=travel(habitat.freshHabitat({flexible:true,construction:true}),{x:6,z:-3},.8);
+  const plan=placement.makeDamPlan(s,{x:-6,z:-3},{x:6,z:-3},1);assert.ok(plan.dam,plan.error);
+  s=placement.commitDam(s,plan.dam).state;
+  const n=s.placedDam.sections.length;for(const p of s.placedDam.sections){p.level=1;p.frame=1;}
+  s.ledger.woodUsed+=n;s.ledger.woodHarvested+=n;s.ledger.mudUsed+=n;s.ledger.mudGathered+=n;s.mudBanks.near-=n;
+  s.known.meadow=true;s=travel(s,{x:-4.9,z:1},.8);s=travel(s,lodge,.2);
+  for(let i=0;i<3;i++)s=act(s,'rest');
+  s={...s,x:-4.9,z:1,yaw:0};
+  const {get,tick,press,release,writes,store}=await boot({saved:{[KEY]:JSON.stringify(s)}});
+  get('resume').onclick();
+  const afterBoot=writes();
+  for(let i=0;i<130;i++)tick(50);
+  assert.equal(writes(),afterBoot,'a paused, unchanged creek writes nothing more');
+  press('w');
+  for(let i=0;i<330;i++)tick(16.667);
+  release('w');
+  assert.match(get('message').textContent,/The way into the Meadow bank is shallower than you remembered\./,'movement raises the arrival note inside frame()');
+  assert.ok(writes()>afterBoot,'movement saves through the frame throttle');
+  assert.ok(JSON.parse(store.get(KEY)).known.meadow,'the saved state carries the knowledge record');
+});
+
+test('frame() expires the scene line and the message on the game clock',async()=>{
+  const saved=JSON.parse(oneLoadFromHome());saved.food=1;saved.ledger.foodEaten=5;
+  const {get,tick}=await boot({saved:{[KEY]:JSON.stringify(saved)}});
+  get('resume').onclick();
+  button(get,'Store load').onclick();
+  assert.equal(get('family-scene').hidden,false,'the scene line is shown');
+  for(let i=0;i<300;i++)tick(50);
+  assert.equal(get('family-scene').hidden,true,'the scene line expires through frame()');
+  for(let i=0;i<200;i++)tick(50);
+  assert.equal(get('hint-panel').hidden,true,'the message expires through frame()');
 });
