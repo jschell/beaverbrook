@@ -93,7 +93,7 @@ export function journeyFeedback(before,after,action){
   if(!old.completedDay&&next.completedDay)return 'The family spent a low-water night fed, with food left. This home works. The creek is still yours to explore.';
   if(!old.firstNight&&next.firstNight)return 'The family swam home and ate well. Food is left for tomorrow. Low water is still coming.';
   const held=Object.keys(next.holds||{}).find(h=>next.holds[h].last===after.day);
-  if(held)return next.holds[held].first===after.day?'The family held through three low-water nights, fed, with a swimmable way home. This home works through a dry spell.':'The family held through the dry spell again at this home.';
+  if(held)return next.holds[held].first===after.day?'Three low-water nights, fed, with a swimmable way home. This home works through a dry spell.':'The family held through the dry spell again at this home.';
   if(!pulse(before)&&pulse(after))return 'The creek is rising. High water peaks tomorrow. Low chambers will be wet then.';
   if(pulse(before)&&!pulse(after))return floodStatus(before).flooded?'The water is falling. Chambers dry out today.':'The water is falling. The chamber stayed dry through high water.';
   if(!old.drySeen&&next.drySeen)return 'The creek dropped overnight. A pale band marks the old water line. Check the way home and your cuts. You can adapt.';

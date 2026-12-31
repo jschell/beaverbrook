@@ -125,11 +125,11 @@ test('high water is named in the HUD, a wet chamber is explained, and a dry shel
  get('resume').onclick();
  assert.equal(get('stock').textContent,'Day 7 · high water, rising');assert.equal(get('chapter-title').textContent,'High water');
  assert.match(get('forecast').textContent,/peaks tomorrow/);assert.equal(get('home-state').textContent,'High water · the chamber stays dry');
- assert.match(get('place-detail').textContent,/Chamber [\d.]+ above the water · dry through high water/);
+  assert.match(get('place-detail').textContent,/The chamber floor is [\d.]+ above the water\. It stays dry through high water\./);
  button(get,'Rest until tomorrow').onclick();assert.equal(get('chapter-moment').hidden,true,'the peak day brings no card');
  assert.equal(get('stock').textContent,'Day 8 · high water, at its peak');assert.equal(get('home-state').textContent,'High water · the chamber stays dry');
  button(get,'Rest until tomorrow').onclick();
- assert.equal(get('moment-title').textContent,'Dry through high water');assert.match(get('moment-detail').textContent,/chamber stayed above the water/);
+  assert.equal(get('moment-title').textContent,'Dry through high water');assert.match(get('moment-detail').textContent,/The chamber stayed dry\./);
  assert.equal(get('stock').textContent,'Day 9 · steady flow');assert.match(get('message').textContent,/water is falling/i);
  assert.equal(habitat.loadHabitat(store.get(KEY)).day,9);
  ({get,store}=await boot({saved:{[KEY]:JSON.stringify(den({raised:false,day:8}))}}));
@@ -140,7 +140,7 @@ test('high water is named in the HUD, a wet chamber is explained, and a dry shel
  ({get,store}=await boot({saved:{[KEY]:JSON.stringify(den({raised:false,day:7}))}}));
  get('resume').onclick();
  assert.equal(button(get,'Raise the chamber').disabled,true,'the chamber waits for its materials');
- assert.match(get('place-story').innerHTML,/raise the chamber \(2 wood \+ 1 mud here, to deliver\)/);
+ assert.match(get('place-story').innerHTML,/Raise the chamber with 2 wood and 1 mud here\./);
  const ready=den({raised:false,day:7});ready.founding.sites.bend.wood=2;ready.founding.sites.bend.mud=1;ready.ledger.woodHarvested+=2;ready.ledger.mudGathered+=1;ready.mudBanks.near-=1;
  ({get,store}=await boot({saved:{[KEY]:JSON.stringify(ready)}}));
  get('resume').onclick();
@@ -162,7 +162,7 @@ test('a home held through three low-water nights shows its card once, and repeat
  assert.match(get('forecast').textContent,/^Night 2 of 3 held at this home\./,'the forecast shows the run');
  button(get,'Rest until tomorrow').onclick();
  assert.equal(get('moment-title').textContent,'A home through the dry spell');assert.match(get('moment-detail').textContent,/Three low-water nights/);
- assert.match(get('message').textContent,/held through three low-water nights/);
+ assert.match(get('message').textContent,/Three low-water nights, fed, with a swimmable way home/);
  assert.deepEqual(habitat.loadHabitat(store.get(KEY)).journey.holds,{lodge:{first:7,last:7,count:1}});
  get('moment-close').onclick();
  ({get,store}=await boot({saved:{[KEY]:JSON.stringify(lodge(14,{cycle:1,home:'lodge',nights:2},{lodge:{first:7,last:7,count:1}}))}}));
@@ -217,9 +217,28 @@ test('the map stamps remembered water and supplies with an icon and words, and f
   assert.equal(drawn().some(t=>t.includes('○')||t.includes('seen ')),false);
   ({get,drawn}=await boot({saved:{[KEY]:JSON.stringify({...saved,day:2})}}));
   get('resume').onclick();get('map-button').onclick();
-  assert.match(get('map-legend').textContent,/○ Hatched water is remembered: seen 1 day ago, and it may have changed\. \d+ ground cells explored\.$/);
+  assert.match(get('map-legend').textContent,/○ Hatched water is remembered: seen 1 day ago; it may have changed\. \d+ ground cells explored\.$/);
   assert.ok(drawn().includes('willow ○'),'a remembered place carries the icon');
   assert.ok(drawn().some(t=>/^\d of 5 growth · seen 1 day ago$/.test(t)),'and its stock is stamped in words');
   assert.ok(drawn().includes('Lodge')&&drawn().includes('You'));
   get('close-map').onclick();assert.equal(get('map-panel').hidden,true);
+});
+
+test('the urgent-water clause rides the collapsed-panel goal line, and a wet chamber opens the supplies disclosure',async()=>{
+  const bend=rules.SITES.find(p=>p.id==='bend'),seed=day=>{const s=habitat.freshHabitat({flexible:true,construction:true});
+   s.ledger.woodHarvested=s.ledger.woodUsed=4;s.ledger.mudGathered=s.ledger.mudUsed=2;s.mudBanks.near-=2;
+   s.founding.sites.bend={dug:1,stage:2,wood:0,mud:0,raised:0};s.founding.home='bend';s.founding.movedDay=1;s.journey.broughtHome=1;s.day=day;s.x=bend.x;s.z=bend.z+2.2;return s;};
+
+  let {get}=await boot({saved:{[KEY]:JSON.stringify(seed(7))}});
+  get('resume').onclick();
+  assert.match(get('goal-line').textContent,/ · High water peaks tomorrow$/,'the rise day is named beside the goal');
+  get('supply-notes').open=false;
+  button(get,'Rest until tomorrow').onclick();
+  assert.equal(get('home-state').textContent,'Chamber wet · family on the high bank · today costs 2 effort');
+  assert.match(get('goal-line').textContent,/ · Chamber wet today$/,'the wet morning is named beside the goal');
+  assert.equal(get('chapter-goal').textContent,get('goal-line').textContent,'the body goal mirrors the summary goal');
+  assert.equal(get('supply-notes').open,true,'the supplies disclosure opens itself when the chamber is wet');
+  button(get,'Rest until tomorrow').onclick();
+  assert.doesNotMatch(get('goal-line').textContent,/Chamber wet|High water/,'normal water drops the urgent clause');
+  assert.equal(get('supply-notes').open,true,'an opened disclosure is not forced closed again');
 });

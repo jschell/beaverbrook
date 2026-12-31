@@ -45,7 +45,7 @@ test('the dry window is three nights; a hold is three fed, swimmable nights in a
  s=rest(s);assert.equal(s.day,7,'the morning after the last low-water night');
  assert.deepEqual(s.journey.holds,{lodge:{first:7,last:7,count:1}},'the hold is recorded the morning after the third night');
  assert.equal(s.journey.dryRun,null,'the run closes');
- assert.match(journeyFeedback({...s,day:6},s,'rest'),/held through three low-water nights/,'the first hold is announced');
+ assert.match(journeyFeedback({...s,day:6},s,'rest'),/Three low-water nights, fed, with a swimmable way home/,'the first hold is announced');
  assert.ok(loadHabitat(JSON.stringify(s)),'the hold survives save and reload');
 });
 
@@ -74,7 +74,7 @@ test('a failed night or a move restarts the run, an unfinished run lapses, and t
  s=rest(s);assert.deepEqual(s.journey.dryRun,{cycle:1,home:'lodge',nights:1});
  s=rest(s);s=rest(s);assert.equal(s.day,15,'the hold lands on the pulse rise day');
  assert.deepEqual(s.journey.holds.lodge,{first:15,last:15,count:1},'the retried window is recorded as the first hold');
- assert.match(journeyFeedback({...s,day:14},s,'rest'),/held through three low-water nights/);
+ assert.match(journeyFeedback({...s,day:14},s,'rest'),/Three low-water nights, fed, with a swimmable way home/);
  s=through(s,20);s=rest(s);s=rest(s);s=rest(s);assert.equal(s.day,23);
  assert.deepEqual(s.journey.holds.lodge,{first:15,last:23,count:2},'the next hold updates the same record');
  assert.match(journeyFeedback({...s,day:22},s,'rest'),/held through the dry spell again/,'a repeat is announced as a repeat');

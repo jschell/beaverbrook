@@ -219,7 +219,7 @@ export function createExploreScene(container){
   const cue=reduced?null:view.scene?.motion||null;
   if(view.active&&!reduced)familyClock+=dt;const mood=familyOutlook(s),t=(1-Math.cos(familyClock*(cue==='swim'?1.2:.6)))/2;
   family.userData.mood=mood.mood;family.userData.route=mood.accessible?'water':'bank';family.userData.home=home.id;family.userData.scene=cue?view.scene.id:null;
-  const swim=mood.accessible&&cue!=='wait'&&cue!=='highBank',reach=cue==='highBank'?-1.6:cue==='explore'?1.5:swim?1.5+t*(cue==='swim'?3:2.2):1.5+Math.sin(familyClock*.6)*.2,x=home.x+ux*reach,z=home.z+uz*reach;
+  const swim=mood.accessible&&cue!=='wait'&&cue!=='highBank',reach=cue==='highBank'||cue==='wait'?-1.6:cue==='explore'?1.5:swim?1.5+t*(cue==='swim'?3:2.2):1.5+Math.sin(familyClock*.6)*.2,x=home.x+ux*reach,z=home.z+uz*reach;
   adult.visible=nearHome;kit.visible=true;
   if(nearHome){
    const swimming=swim&&movementMode(x,z,s)==='swimming';adult.position.set(x,swimming?(waterLevel(x,z,s)??0)-.1:groundHeight(x,z,s),z);adult.rotation.y=swim?Math.atan2(-ux,-uz)+(Math.sin(familyClock*.6)<0?Math.PI:0):Math.sin(familyClock*.3)*.4;
@@ -229,10 +229,10 @@ export function createExploreScene(container){
   if(visited){kx=visited.site.x+1.1;kz=visited.site.z+1.5;turn=Math.atan2(-(s.x-kx),-(s.z-kz));}
    if(cue==='follow'){kx=s.x+Math.cos(s.yaw)*1.1-Math.sin(s.yaw)*.6;kz=s.z+Math.sin(s.yaw)*1.1+Math.cos(s.yaw)*.6;turn=view.moving?-s.yaw:Math.atan2(-(s.x-kx),-(s.z-kz));}
    else if(cue==='explore'){kx=home.x+Math.cos(familyClock*1.5)*1.6;kz=home.z+Math.sin(familyClock*1.5)*1.6;turn=Math.PI-familyClock*1.5;}
-   else if(cue==='highBank'){kx=home.x-ux*1.6-uz*1.2;kz=home.z-uz*1.6+ux*1.2;}
+    else if(cue==='highBank'||cue==='wait'){kx=home.x-ux*1.6-uz*1.2;kz=home.z-uz*1.6+ux*1.2;}
    const afloat=movementMode(kx,kz,s)==='swimming';
    kit.position.set(kx,afloat?(waterLevel(kx,kz,s)??0)-.1:groundHeight(kx,kz,s),kz);kit.rotation.y=mood.mood==='hungry'&&!cue?Math.PI:turn;kit.getObjectByName('beaver-body').scale.y=afloat?.8:1;
-  kit.userData.surveying=!!visited&&cue!=='follow';
+   kit.userData.surveying=!!visited&&cue!=='follow'&&cue!=='wait';
  }
  let followHeight=null,followDistance=null;
  const ray=new THREE.Raycaster(),box=new THREE.Box3();

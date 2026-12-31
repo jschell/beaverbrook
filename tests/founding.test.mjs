@@ -172,10 +172,10 @@ test('the site card names what was seen, a guess, a wonder, options and what hap
  const meadow=siteCard(s,'meadow');
  assert.deepEqual(meadow.map(p=>p.split(':')[0]),['What I saw','My guess','What I still wonder','My options','What happened'],'five parts in a fixed order');
  assert.match(meadow[0],/too shallow to swim/);assert.match(meadow[0],/cannot be dug/);
- assert.match(meadow[1],/low dam keeps it swimmable in normal flow only/);assert.match(meadow[1],/medium dam holds it all cycle/);
+ assert.match(meadow[1],/A low dam keeps it swimmable now\. At low water it goes too shallow\./);assert.match(meadow[1],/A medium dam holds all cycle\./);
  assert.match(meadow[3],/Mud within reach: about 52\./,'the card states mud within reach');
- const bend=siteCard(s,'bend');assert.match(bend[0],/can be dug/);assert.match(bend[1],/once dug, this entrance stays deep even at low water/);assert.match(bend[3],/dig the entrance \(3 effort\)/);
+  const bend=siteCard(s,'bend');assert.match(bend[0],/can be dug/);assert.match(bend[1],/Once dug, this entrance stays deep even at low water\./);assert.match(bend[3],/Dig the entrance here, 3 effort\./);
  s.founding.sites.bend.dug=1;s.founding.sites.bend.stage=2;s.founding.home='bend';s.founding.movedDay=s.day;
- const home=siteCard(s,'bend');assert.match(home[0],/deep enough to swim/);assert.match(home[3],/rest here when you are ready/);assert.match(home[4],/the family lives here now/);
- s.founding.home=null;s.founding.movedDay=null;assert.match(siteCard(s,'bend')[3],/let the family move in/);
+  const home=siteCard(s,'bend');assert.match(home[0],/deep enough to swim/);assert.match(home[3],/Rest here when you are ready\./);assert.match(home[4],/the family lives here now/);
+  s.founding.home=null;s.founding.movedDay=null;assert.match(siteCard(s,'bend')[3],/Let the family move in/);
 });

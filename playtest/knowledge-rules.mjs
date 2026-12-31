@@ -59,7 +59,7 @@ export function seen(s,day,unchanged){
   if(unchanged&&age===0)return FRESH;
   return {stale:true,icon:REMEMBERED,text:age===0?'seen earlier today':age===1?'seen 1 day ago':'seen '+age+' days ago'};
 }
-export const waterSeen=(s,rec)=>seen(s,rec.day,rec.era===s.knowledge.era);
+export const waterSeen=(s,rec)=>seen(s,rec.day,rec.era===(s.knowledge?.era??rec.era));
 export const stockSeen=(s,rec)=>seen(s,rec.day,true);
 export function recalledWater(s,key){
   const [x,z]=key.split(',').map(Number),level=creekWater(s).wet.get(key)??null;
@@ -73,34 +73,37 @@ export function knownWater(s){
 }
 export const knownWet=s=>new Map([...knownWater(s)].filter(([,level])=>level!==null));
 export function knowledgeSummary(s){
-  let live=0,stale=0,staleWet=0,min=Infinity,max=0,total=0;
+  let live=0,stale=0,staleWet=0,min=Infinity,max=0,wetMin=Infinity,wetMax=0,total=0;
   for(const [key,flag] of Object.entries(s.explored||{})){
     if(!flag)continue;total++;
     const [x,z]=key.split(',').map(Number);
     if(isLive(s,x+.5,z+.5)){live++;continue;}
     const rec=waterRecord(s,key);if(!rec)continue;
     if(!waterSeen(s,rec).stale)continue;
-    stale++;if(rec.level!==null)staleWet++;min=Math.min(min,ageOf(s,rec.day));max=Math.max(max,ageOf(s,rec.day));
+    const age=ageOf(s,rec.day);stale++;min=Math.min(min,age);max=Math.max(max,age);
+    if(rec.level!==null){staleWet++;wetMin=Math.min(wetMin,age);wetMax=Math.max(wetMax,age);}
   }
-  return {total,live,remembered:total-live,stale,staleWet,minAge:stale?min:0,maxAge:max};
+  return {total,live,remembered:total-live,stale,staleWet,minAge:stale?min:0,maxAge:max,wetMinAge:staleWet?wetMin:0,wetMaxAge:staleWet?wetMax:0};
 }
-export const ageRange=sum=>{
-  const days=n=>n===1?'1 day':n+' days';
-  if(sum.minAge===sum.maxAge)return sum.minAge===0?'earlier today':sum.minAge===1?'1 day ago':days(sum.minAge)+' ago';
-  return (sum.minAge===0?'earlier today':days(sum.minAge))+' to '+days(sum.maxAge)+' ago';
-};
+const range=(min,max)=>min===max?(min===0?'earlier today':min===1?'1 day ago':min+' days ago'):(min===0?'earlier today':min===1?'1 day':min+' days')+' to '+(max===1?'1 day':max+' days')+' ago';
+export const ageRange=sum=>range(sum.minAge,sum.maxAge);
+export const wetAgeRange=sum=>sum.staleWet?range(sum.wetMinAge,sum.wetMaxAge):null;
 export function mapLegend(s){
-  const sum=knowledgeSummary(s),wet=sum.staleWet?` ${REMEMBERED} Hatched water is remembered: seen ${ageRange(sum)}, and it may have changed.`:sum.stale?` ${REMEMBERED} Remembered ground was seen ${ageRange(sum)}; the creek may have changed there.`:' Water has not changed since you saw it.';
-  return 'Lighter ground is seen now. Darker ground is remembered.'+wet+` ${sum.total} ground cells explored.`;
+  const sum=knowledgeSummary(s),hatched=sum.staleWet?` ${REMEMBERED} Hatched water is remembered: seen ${wetAgeRange(sum)}; it may have changed.`:sum.stale?` ${REMEMBERED} Remembered ground was seen ${ageRange(sum)}; the creek may have changed.`:' Water has not changed since you saw it.';
+  return 'Lighter ground is seen now. Darker ground is remembered.'+hatched+` ${sum.total} ground cells explored.`;
 }
-export function baselineNote(s){const sum=knowledgeSummary(s);return sum.stale?` against water last seen ${ageRange(sum)}`:'';}
+export function baselineNote(s){const sum=knowledgeSummary(s);return sum.stale?` Baseline: water last seen ${ageRange(sum)}.`:'';}
 export function placeKnowledge(s,p){
   if(p.max!==undefined){
-    const rec=stockRecord(s,p.id),view=rec?stockSeen(s,rec):FRESH,amount=rec?rec.amount:p.stock;
-    return {...view,amount,status:`${amount} of ${p.max} ${p.unit}`};
+    const rec=stockRecord(s,p.id);
+    if(!rec)return {unknown:true,stale:true,icon:REMEMBERED,text:'not seen yet',status:'not seen yet'};
+    const view=stockSeen(s,rec);
+    return {...view,amount:rec.amount,status:`${rec.amount} of ${p.max} ${p.unit}`};
   }
-  const point=p.approach||p,key=cellKey(point.x,point.z),rec=waterRecord(s,key),view=rec?waterSeen(s,rec):FRESH;
-  const level=rec?rec.level:creekWater(s).wet.get(key)??null,swimmable=level!==null&&level-groundHeight(point.x,point.z,s)>=SWIMMABLE;
+  const point=p.approach||p,key=cellKey(point.x,point.z),rec=waterRecord(s,key);
+  if(!rec)return {unknown:true,stale:true,icon:REMEMBERED,text:'not seen yet',status:'not seen yet'};
+  const view=waterSeen(s,rec);
+  const level=rec.level,swimmable=level!==null&&level-groundHeight(point.x,point.z,s)>=SWIMMABLE;
   return {...view,level,swimmable,status:(p.kind==='site'?'way in ':'')+(swimmable?'deep enough to swim':'too shallow to swim')};
 }
 // Arriving on foot at a remembered place refreshes it; when the water or stock differs from the stale memory, say so once.
@@ -109,7 +112,7 @@ export function arrivalNotes(before,after,places){
   for(const p of places){
     if(!before.known?.[p.id])continue;
     const was=placeKnowledge(before,p),now=placeKnowledge(after,p);
-    if(!was.stale||now.stale)continue;
+    if(was.unknown||!was.stale||now.stale)continue;
     if(p.max!==undefined){
       if(was.amount>now.amount)return `${p.name} has less ${p.unit} than you remembered: ${was.amount} then, ${now.amount} now.`;
       if(was.amount<now.amount)return `${p.name} has more ${p.unit} than you remembered: ${was.amount} then, ${now.amount} now.`;

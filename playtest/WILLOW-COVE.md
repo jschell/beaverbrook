@@ -1,5 +1,7 @@
 # Willow Cove — playable opening
 
+> Warning-visibility update (2026-12-30): high-water warnings now ride the always-visible goal line while the home panel is collapsed, a wet chamber opens the supplies notes itself, and decision copy is held to [sentences of twelve words or fewer](URGENT-WATER-AND-COPY.md) with a test. Reading ease itself is still unobserved (#7).
+
 > Remembered-conditions update (2026-12-30): [the map remembers](STALE-MAP.md) the water and supplies you last saw, stamped “seen N days ago” with a ○ where they may have changed; the dam planner and one nudge read the same memory, and arriving at a changed place says so once. The family, food and home indicators stay live.
 
 

@@ -381,6 +381,10 @@ test('the new-home and wet-chamber cues circle the shelter and wait on the bank'
   }
   view.update(den,{yaw:0,distance:6.5,active:true,scene:{...FOLLOW,id:'worry',motion:'wait'}},400);
   assert.equal(adult.position.y,rules.groundHeight(adult.position.x,adult.position.z,den),'the wait cue keeps the adult out of the water');
+  for(const beaver of [adult,kit]){
+    assert.ok(Math.hypot(beaver.position.x-bend.approach.x,beaver.position.z-bend.approach.z)>homeGap,'the wait cue keeps the '+beaver.userData.kind+' behind the home');
+    assert.equal(beaver.position.y,rules.groundHeight(beaver.position.x,beaver.position.z,den),'standing, not submerged');
+  }
   view.update(den,{yaw:0,distance:6.5,active:true},500);
   assert.equal(adult.position.y,rules.waterLevel(adult.position.x,adult.position.z,den)-.1,'without a cue the adult swims on the flooded approach');view.dispose();
 });

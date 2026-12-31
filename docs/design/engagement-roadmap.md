@@ -35,7 +35,7 @@ Done 2026-12-28. Documentation plus a test-harness change; no gameplay change. T
 
 Rules are unchanged. This comes first because the founding arc adds reading-heavy content, and building it on the current HUD would confound later playtests.
 
-Status: implemented 2026-12-28. A headless desktop browser check passed on both the WebGL and compatibility renderers; native device acceptance stays open. See the [implementation record](../../playtest/HUD-BASICS.md).
+Status: implemented 2026-12-28. A headless desktop browser check passed on both the WebGL and compatibility renderers; native device acceptance stays open. See the [implementation record](../../playtest/HUD-BASICS.md). 2026-12-30: the twelve-word copy rule is now test-enforced across the rules-emitted strings and the static page, and pausing no longer consumes timed text ([follow-up record](../../playtest/URGENT-WATER-AND-COPY.md)).
 
 - Player decision: none new; the current goal stays visible and instructions stay readable.
 - Visible consequence: persistent goal text in the home panel summary; messages remain 20–25 seconds; storage warnings leave gameplay copy; a 12–13 px floor for text a player must read to act; live `prefers-reduced-motion` handling; a small day-1/2 card when the family first sleeps fed behind a swimmable doorway, promoting an existing feedback string.
@@ -87,7 +87,7 @@ Two hazards the review found in the current map: both authored cuts end exactly 
 
 Scope limit: staged water amplitude only. The water solver computes no velocity, current, discharge or damage, and this phase must not invent them. Chamber clearance is ported as an authored rule with its own witnesses, not as hydrology.
 
-Status: implemented 2026-12-29. See the [implementation record](../../playtest/FLOOD-PULSE.md). Two consequences to confirm with the user: the weather pattern is now 8 days (the pulse follows the three low-water days), and the move cooldown, decided as "one move per 6-day weather cycle", stays at 6 days rather than following the longer cycle, which is what lets a family move back to the lodge on the rise day. The amplitudes, chamber floor heights and the 2-effort wet-chamber cost are first guesses, not tested balance.
+Status: implemented 2026-12-29. See the [implementation record](../../playtest/FLOOD-PULSE.md). Two consequences to confirm with the user: the weather pattern is now 8 days (the pulse follows the three low-water days), and the move cooldown, decided as "one move per 6-day weather cycle", stays at 6 days rather than following the longer cycle, which is what lets a family move back to the lodge on the rise day. The amplitudes, chamber floor heights and the 2-effort wet-chamber cost are first guesses, not tested balance. 2026-12-30: the telegraph also rides the collapsed-panel goal line, so it no longer depends on the home panel being open ([follow-up record](../../playtest/URGENT-WATER-AND-COPY.md)).
 
 ### Phase 2 — a home held through a full dry cycle
 

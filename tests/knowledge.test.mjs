@@ -52,7 +52,7 @@ test('a rest ages remembered water and stock; digging ages it again within the s
   let s=travel(fresh(),{x:-4,z:3},.8);s=travel(s,LODGE);s=act(s,'rest');
   assert.equal(s.day,2);assert.equal(s.knowledge.era,1);
   const sum=knowledgeSummary(s);assert.ok(sum.stale>0&&sum.minAge===1&&sum.maxAge===1);
-  assert.match(mapLegend(s),/○ .*seen 1 day ago/);assert.equal(K.baselineNote(s),' against water last seen 1 day ago');
+  assert.match(mapLegend(s),/○ .*seen 1 day ago/);assert.equal(K.baselineNote(s),' Baseline: water last seen 1 day ago.');
   s=travel(s,{x:0,z:8},.8);const east=Object.keys(s.knowledge.water).filter(key=>s.knowledge.water[key][1]===2&&s.knowledge.water[key][2]===1);
   assert.ok(east.length>0,'ground seen today, before the dig');
   const before=s.knowledge.era;s=travel(s,ASPEN,2);s=act(s,'dig');
@@ -74,11 +74,11 @@ test('the map keeps the water last seen until the player returns',()=>{
   assert.ok(far.length>20,'the pulse wets remembered dry ground');
   const water=knownWater(s);
   for(const key of far){assert.equal(water.get(key),null,'remembered dry: '+key);assert.notEqual(level(s,key),null,'actually wet: '+key);}
-  assert.match(mapLegend(s),/○ Hatched water is remembered: seen 7 days ago, and it may have changed\./);
+  assert.match(mapLegend(s),/○ Hatched water is remembered: seen 7 days ago; it may have changed\./);
   const survey=buildSurvey(s);
   assert.equal(survey.stale,true);assert.deepEqual(survey.knownShore,traceShoreline(s.explored,K.knownWet(s)));
   assert.notDeepEqual(survey.knownShore,traceShoreline(s.explored,rules.creekWater(s).wet),'the old shoreline is not drawn as the current one');
-  assert.match(survey.summary,/water as you last saw it; \d+ remembered cells were seen 7 days ago/);
+  assert.match(survey.summary,/water as you last saw it\. Remembered cells were seen 7 days ago; their water may have changed/);
   for(const [x,z] of [[-10,4],[-12,0],[-12,-2]])s=travel(s,{x,z},.8);
   assert.deepEqual(s.knowledge.water['-12,-2'],[level(s,'-12,-2'),8,7],'arriving records the water as it is now');
   assert.equal(knownWater(s).get('-12,-2'),level(s,'-12,-2'));
@@ -104,7 +104,7 @@ test('previews and the survey compare the target with the water the player last 
   let unchanged=0;for(const [key,old] of rules.creekWater(s).wet){const now=rules.creekWater(preview.state).wet.get(key);if(now===undefined||now<old-.02)unchanged++;}
   assert.equal(unchanged,0,'nothing is shallower in the world: the dam is already built');
   const survey=buildSurvey(s,preview.state);
-  assert.notDeepEqual(survey.knownShore,traceShoreline(s.explored,rules.creekWater(s).wet));assert.match(survey.summary,/seen 3 days ago, so changes there are provisional/);
+  assert.notDeepEqual(survey.knownShore,traceShoreline(s.explored,rules.creekWater(s).wet));assert.match(survey.summary,/Remembered cells were seen 3 days ago; their water may have changed/);
 });
 
 test('arriving refreshes a remembered place and names a change once',()=>{
@@ -169,7 +169,30 @@ test('the planner names its baseline and draws the shoreline as last seen',()=>{
     nodes.set('dam-height',{...element(),value:'2'});
     const planner=createDamPlanner({getState:()=>s,setState:next=>s=next,notify(){},onToggle(){}});
     planner.toggle(true);
-    assert.match(nodes.get('dam-preview-note').textContent,/(newly wet|deeper|shallower) cells against water last seen 3 days ago\./);
-    assert.match(nodes.get('dam-survey-legend').textContent,/Solid shoreline: water as you last saw it; \d+ remembered cells were seen 3 days ago, so changes there are provisional\./);
+    assert.match(nodes.get('dam-preview-note').textContent,/shallower\. Baseline: water last seen 3 days ago\./);
+    assert.match(nodes.get('dam-survey-legend').textContent,/Solid shoreline: water as you last saw it\. Remembered cells were seen 3 days ago; their water may have changed\./);
   }finally{globalThis.document=prior;}
+});
+
+test('the legend states the age of the hatched water it draws, and unknown places say so',()=>{
+  let s=fresh();
+  s=travel(s,{x:-12,z:-2},.8);s=travel(s,{x:-5,z:1},.6);s=travel(s,LODGE,.6);
+  for(let i=0;i<8;i++)s=act(s,'rest');
+  const wet=Object.keys(s.explored).find(key=>{const rec=waterRecord(s,key);return rec&&waterSeen(s,rec).stale&&rec.level!==null;});
+  const dry=Object.keys(s.explored).find(key=>{const rec=waterRecord(s,key);return rec&&waterSeen(s,rec).stale&&rec.level===null;});
+  assert.ok(wet&&dry,'a state with stale wet and dry records exists');
+  const view=knowledge.knowledgeSummary(s);
+  for(const [key,rec] of Object.entries(s.knowledge.water)){
+    const view=waterSeen(s,{level:rec[0],day:rec[1],era:rec[2]});
+    if(!view.stale)continue;rec[1]=rec[0]!==null?s.day-1:s.day-7;
+  }
+  const mixed=knowledge.knowledgeSummary(s);
+  assert.deepEqual([mixed.wetMinAge,mixed.wetMaxAge],[1,1],'wet ages are tracked apart from dry ages');
+  assert.deepEqual([mixed.minAge,mixed.maxAge],[1,7]);
+  assert.match(mapLegend(s),/○ Hatched water is remembered: seen 1 day ago; it may have changed\./);
+  assert.doesNotMatch(mapLegend(s),/seen 7 days ago/,'the hatched sentence never states a dry record\'s age');
+  delete s.knowledge.stock.willow;
+  const unknown=placeKnowledge(s,place(s,WILLOW));
+  assert.deepEqual([unknown.unknown,unknown.status,unknown.text,unknown.amount],[true,'not seen yet','not seen yet',undefined]);
+  assert.equal(arrivalNotes({...s,x:WILLOW.x+6,z:WILLOW.z},travel({...s,x:WILLOW.x+6,z:WILLOW.z},WILLOW,2),habitat.knowledgePlaces(s)),null,'a never-seen place is not compared with a memory');
 });

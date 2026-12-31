@@ -15,8 +15,10 @@ await copyFile('playtest/redirect.html',out+'/index.html');
 // one URL and one instance (the water cache included); only the built output carries the tag.
 // The vendored three build keeps its plain URL so it stays cached across releases.
 const release=createHash('sha256');
-for(const file of (await readdir('playtest',{recursive:true})).filter(f=>/\.(mjs|html|css)$/.test(f)).sort())release.update(file).update(await readFile(join('playtest',file)));
-for(const name of ['three.module.js','three.core.js'])release.update(name).update(await readFile('node_modules/three/build/'+name));
+// Line endings are normalized into the hash so a CRLF worktree and an LF checkout of the same
+// content produce the same release id and returning browsers keep their cache.
+for(const file of (await readdir('playtest',{recursive:true})).filter(f=>/\.(mjs|html|css)$/.test(f)).sort())release.update(file).update((await readFile(join('playtest',file))).toString('utf8').replace(/\r/g,''));
+for(const name of ['three.module.js','three.core.js'])release.update(name).update((await readFile('node_modules/three/build/'+name)).toString('utf8').replace(/\r/g,''));
 const id=release.digest('base64url').slice(0,10);
 const files=(await readdir(out+'/playtest',{recursive:true})).filter(f=>/\.(mjs|html)$/.test(f));
 const importSpec=/((?:\bfrom|\bimport)\s*)(['"])(\.\.?\/(?!vendor\/)[^'"]+\.mjs)(?:\?v=[^'"]*)?\2/g;
