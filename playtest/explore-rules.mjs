@@ -37,7 +37,7 @@ export function groundHeight(x,z,s){
    bed=Math.min(bed,bed+(floor-bed)*blend);
   }
    if(s.entrance)bed=excavate(bed,x,z,LODGE_APPROACH);
-    if(s.founding?.sites?.bend.dug)bed=excavate(bed,x,z,siteById('bend').approach,1.4);
+     if(s.founding?.sites?.bend?.dug)bed=excavate(bed,x,z,siteById('bend').approach,1.4);
    }
    return bed;
   }
@@ -45,7 +45,7 @@ export function groundHeight(x,z,s){
 const waterCache=new Map();
 export function creekWater(s){
  if(s?.version!==2)return null;
- const profile=flowProfile(s.day),key=JSON.stringify([s.dam,s.channels.west,s.channels.east,s.entrance,s.founding?.sites?.bend.dug||0,profile.regime,profile.step,!!s.flexible,s.placedDam?.sections.map(p=>[p.a,p.b,p.level])]);
+  const profile=flowProfile(s.day),key=JSON.stringify([s.dam,s.channels.west,s.channels.east,s.entrance,s.founding?.sites?.bend?.dug||0,profile.regime,profile.step,!!s.flexible,s.placedDam?.sections.map(p=>[p.a,p.b,p.level])]);
  if(waterCache.has(key))return waterCache.get(key);
  if(s.flexible){
    const sections=[...(s.placedDam?.sections||[])];

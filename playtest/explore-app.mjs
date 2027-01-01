@@ -147,7 +147,7 @@ function updateHud(){
  if(place?.type==='patch'){const p=place.point;detail=`${state.patches[p.id].stock}/${p.max} growth · ${p.description}${waterDepth(p.x,p.z,state)>.25?' Roots submerged: regrowth pauses.':''}`;}
   if(place?.type==='lodge')detail='Store mixed loads, or carry stored wood onward. Rest to advance growth and weather. Rest consumes 2 food. A shortage uses 4 effort tomorrow; feeding the next rest restores recovery.';
  if(place?.type==='dam')detail=`${['Leaky established dam','Sealed low dam','Raised dam'][state.dam]}. Retaining water can turn shallow cuts into swimming routes. Opening a notch returns no wood.`;
- if(place?.type==='customDam'){const section=state.placedDam.sections[place.index];detail=sectionStep(section).natural?'The natural bank already contains water to this target; no construction is needed here.':`Packed crest: ${section.level?CRESTS[section.level].toFixed(2):'open gap'} · frame ${section.frame?CRESTS[section.frame].toFixed(2):'stakes'} · next ${sectionStep(section).packing?sectionStep(section).mud+' mud to pack':sectionStep(section).wood+' wood for framework'} · target ${CRESTS[section.target].toFixed(2)} · ${section.wood} wood delivered here. Plan dam opens heights and extension controls. Work affects only this nearby section.`;}
+ if(place?.type==='customDam'){const section=state.placedDam.sections[place.index],step=state.construction?sectionStep(section):null;detail=step&&step.natural?'The natural bank already contains water to this target; no construction is needed here.':`Packed crest: ${section.level?CRESTS[section.level].toFixed(2):'open gap'} · frame ${section.frame?CRESTS[section.frame].toFixed(2):'stakes'}${step?` · next ${step.packing?step.mud+' mud to pack':step.wood+' wood for framework'}`:''} · target ${CRESTS[section.target].toFixed(2)} · ${section.wood} wood delivered here. Plan dam opens heights and extension controls. Work affects only this nearby section.`;}
  if(place?.type==='channel'){const c=channelStatus(state,place.point.id);detail=`Depth ${c.depth.toFixed(2)} · ${c.swimmable?'swimmable with a load':'too shallow for swimming'}. Digging changes this route; dry flow can expose a shallow cut.`;}
  let story='';
  if(place?.type==='mud')story='Soft sealing material is exposed here. Mud packs the gaps in a wooden framework; it does not replace structural wood.';
@@ -239,9 +239,9 @@ for(const [id,turn] of [['look-left',1],['look-right',-1]]){
  for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,()=>lookDirection=0);
  button.onclick=()=>{if(!paused&&!mapOpen&&!planning)yaw+=turn*.2;};
 }
-function frame(time){
- const dt=Math.min(.4,Math.max(0,(time-lastTime)/1000));lastTime=time;
- let moving=false;
+function drawFrame(time){
+  const dt=Math.min(.4,Math.max(0,(time-lastTime)/1000));lastTime=time;
+  let moving=false;
  if(!paused&&!mapOpen&&!planning){
   yaw+=lookDirection*dt*1.7;
   const x=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+stick.x;
@@ -264,13 +264,25 @@ function frame(time){
    if(!lab&&state.journey.broughtHome&&time>messageExpires)el('hint-panel').hidden=true;
    if(activeScene&&performance.now()>sceneUntil){activeScene=null;el('family-scene').hidden=true;}
   }
- scene.update(state,{yaw,distance,moving,active:!paused&&!mapOpen&&!planning,previewState:planner.previewState,scene:activeScene},time);updateWorkMarkers();
- if(time-lastHud>160){updateHud();lastHud=time;}
- if(time-lastSave>2000){persist();lastSave=time;}
- requestAnimationFrame(frame);
+  scene.update(state,{yaw,distance,moving,active:!paused&&!mapOpen&&!planning,previewState:planner.previewState,scene:activeScene},time);updateWorkMarkers();
+  if(time-lastHud>160){updateHud();lastHud=time;}
+  if(time-lastSave>2000){persist();lastSave=time;}
+ }
+// One thrown exception must never freeze the creek: the loop re-registers itself outside the
+// guarded body, and a visible line reports the fault so a device can diagnose itself.
+function frame(time){
+  try{drawFrame(time);}catch(error){showError(error);}
+  requestAnimationFrame(frame);
+}
+function showError(error){
+  console.error(error);
+  const line=el('error-state');
+  line.textContent='Something stopped drawing. The game keeps running. Your creek keeps saving.';
+  line.title=String(error&&error.message||error);
+  line.hidden=false;
 }
 if(state.cargo)message(state.cargo.mud?'Your sealing mud is still in tow. Deliver it at a framework and pack it, or store it at the lodge.':'Your load is still in tow. Deliver wood at the dam or bring supplies to the lodge.');
 else message(lab?'Pick up the timber beside you, or open Plan dam to experiment.':journeyHint(state));
 if(lab){el('lab-link').href='explore.html';el('lab-link').textContent='Return to the living creek sandbox';el('menu-note').textContent='Placement lab: the terrain is surveyed and 48 wood and 12 sealing mud are in piles beside you. Open Plan dam, choose two bank endpoints and a target crest. Then place stakes. Deliver wood and build the framework. Then deliver mud and pack it. Deep sections need more material. Compare the completed preview with gaps, notches and different heights.';}
 if(restoreNote){el('restore-note').textContent=restoreNote;el('restore-note').hidden=false;el('resume').disabled=true;}
-setPause(true);updateHud();requestAnimationFrame(frame);
+setPause(true);try{updateHud();}catch(error){showError(error);}requestAnimationFrame(frame);

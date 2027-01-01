@@ -218,3 +218,23 @@ test('typing dam coordinates debounces the full refresh',async()=>{
     planner.toggle(false);
   }finally{globalThis.document=prior;}
 });
+
+
+test('the planner survey renders with a sealed family dam',()=>{
+  const nodes=new Map(),ctx=new Proxy({},{get:()=>()=>{}});
+  const element=()=>({value:'',hidden:false,checked:true,disabled:false,textContent:'',children:[],listeners:{},addEventListener(type,handler){this.listeners[type]=handler;},append(o){this.children.push(o);},replaceChildren(){this.children=[];},getContext:()=>ctx,focus(){},querySelectorAll:()=>[],setAttribute(){}});
+  const prior=globalThis.document;globalThis.document={getElementById:id=>{if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},createElement:element};
+  try{
+    let s=fresh();
+    for(let i=0;i<2;i++){s=act({...s,x:WILLOW.x,z:WILLOW.z},'prune');s=act({...s,x:0,z:10},'deposit');if(s.cargo)s=act({...s,x:LODGE.x,z:4.4},'store');}
+    s=act({...s,x:0,z:10},'build');
+    s=act({...s,x:-4,z:4.8},'gatherMud');
+    s=act({...s,x:0,z:10},'deposit');
+    s=act({...s,x:0,z:10},'pack');
+    assert.equal(s.dam,1,'the family dam is sealed');
+    nodes.set('dam-height',{...element(),value:'2'});
+    const planner=createDamPlanner({getState:()=>s,setState:next=>s=next,notify(){},onToggle(){}});
+    planner.toggle(true);
+    assert.match(nodes.get('dam-survey-legend').textContent,/Family dam crest: 0\.40\./);
+  }finally{globalThis.document=prior;}
+});

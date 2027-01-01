@@ -23,6 +23,7 @@ button,summary{min-height:44px}summary{align-content:center}button,input,select{
 header{padding-top:max(10px,env(safe-area-inset-top));padding-left:max(var(--edge),env(safe-area-inset-left));padding-right:max(var(--edge),env(safe-area-inset-right));flex-wrap:wrap;row-gap:6px}
 header nav{flex-wrap:wrap}header nav button{min-height:44px}
 footer{padding:8px var(--edge);padding-bottom:max(8px,env(safe-area-inset-bottom))}
+#error-state{color:#8a1f1f;font-weight:600}
 #stick{left:max(var(--edge),env(safe-area-inset-left));bottom:calc(var(--footer-height) + 18px)}
 .look-buttons{right:max(var(--edge),env(safe-area-inset-right));bottom:calc(var(--footer-height) + 18px)}.look-buttons button{min-height:48px}
 .interactions{bottom:calc(var(--footer-height) + 22px);width:calc(100% - 300px);max-width:680px;flex-wrap:wrap;align-items:center}.interactions button{white-space:normal;overflow-wrap:anywhere;min-height:44px}

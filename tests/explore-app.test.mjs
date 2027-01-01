@@ -27,23 +27,23 @@ class Element{
   getBoundingClientRect(){return {height:0,top:0,bottom:0,left:0,right:0,width:0};}
   getContext(){return new Proxy({},{get:(target,name)=>name==='fillText'?text=>drawn.push(String(text)):()=>{}});}
 }
-function contextObject(get,{storage=true,search='',raf,clock,handlers,writes}){
+function contextObject(get,{storage=true,search='',raf,clock,handlers,writes,scene}){
   const memory={getItem:key=>get.store().get(key)??null,setItem:(key,value)=>{get.store().set(key,String(value));writes.count++;}};
   const broken={getItem(){throw new Error('blocked');},setItem(){throw new Error('blocked');}};
   return {...rules,...habitat,...journey,...placement,...construction,...founding,...flow,...flood,...familyScenes,...knowledge,lodgeSection,damWorkSites,nextDamWork,
-  createExploreScene:()=>({mode:'test',update(){},projectWorkSites:()=>[]}),createDamPlanner:()=>({toggle(){},previewState:null,open:false}),
+  createExploreScene:scene||(()=>({mode:'test',update(){},projectWorkSites:()=>[]})),createDamPlanner:()=>({toggle(){},previewState:null,open:false}),
   document:{getElementById:get,createElement:()=>new Element('created'),addEventListener(){}},window:{addEventListener:(type,handler)=>{handlers[type]=handler;}},location:{search},URLSearchParams,structuredClone,
   localStorage:storage?memory:broken,matchMedia:()=>({matches:false,addEventListener(){}}),ResizeObserver:class{observe(){}},
   requestAnimationFrame:cb=>{raf.cb=cb;return 0;},performance:{now:()=>clock.now}};
 }
-async function boot({saved={},storage=true,search=''}={}){
+async function boot({saved={},storage=true,search='',scene}={}){
   drawn=[];
   const nodes=new Map(),store=new Map(Object.entries(saved)),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
   get.store=()=>store;
   const play=get('play');Object.defineProperty(play,'children',{get:()=>[...nodes.values()].filter(n=>n!==play)});
-   for(const id of ['restore-note','chapter-moment','map-panel','dam-planner','work-direction','work-help','face-new','drop','nearby','family-scene'])get(id).hidden=true;
+   for(const id of ['restore-note','chapter-moment','map-panel','dam-planner','work-direction','work-help','face-new','drop','nearby','family-scene','error-state'])get(id).hidden=true;
   const raf={cb:null},clock={now:0},handlers={},writes={count:0};
-  const context=vm.createContext(contextObject(get,{storage,search,raf,clock,handlers,writes}));
+  const context=vm.createContext(contextObject(get,{storage,search,raf,clock,handlers,writes,scene}));
   const source=(await readFile(new URL('../playtest/explore-app.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'');
   vm.runInContext(source,context);
   const tick=(ms=50)=>{clock.now+=ms;raf.cb&&raf.cb(clock.now);};
@@ -301,4 +301,34 @@ test('frame() expires the scene line and the message on the game clock',async()=
   assert.equal(get('family-scene').hidden,true,'the scene line expires through frame()');
   for(let i=0;i<200;i++)tick(50);
   assert.equal(get('hint-panel').hidden,true,'the message expires through frame()');
+});
+
+test('a frame that throws no longer freezes the creek: the loop survives and reports',async()=>{
+  let frames=0;
+  const scene=()=>({mode:'test',update(){frames++;throw new Error('drawing failed');},projectWorkSites:()=>[]});
+  const {get,tick,press,release}=await boot({saved:{[KEY]:oneLoadFromHome()},scene});
+  get('resume').onclick();
+  assert.equal(get('error-state').hidden,true,'no error line before a frame throws');
+  tick(16);tick(16);
+  assert.equal(get('error-state').hidden,false,'the error line appears');
+  assert.match(get('error-state').textContent,/^Something stopped drawing\. The game keeps running\. Your creek keeps saving\.$/);
+  assert.ok(get('error-state').title.includes('drawing failed'),'the line carries the fault in its tooltip');
+  assert.doesNotThrow(()=>{for(let i=0;i<12;i++)tick(16);},'the loop keeps ticking through the error');
+  assert.ok(frames>=14,'every frame still ran');
+  press('w');for(let i=0;i<40;i++)tick(16);release('w');
+  assert.ok(frames>=54,'movement frames still run while the error line shows');
+});
+
+test('a creek parked at the meadow with a dug east bank boots without freezing',async()=>{
+  let s=habitat.freshHabitat({flexible:true,construction:true});
+  const travel=(state,p,threshold=.6)=>{for(let i=0;i<2400&&Math.hypot(state.x-p.x,state.z-p.z)>threshold;i++)state=habitat.habitatMove(state,{x:p.x-state.x,z:p.z-state.z},.05);return state;};
+  const act=(state,id)=>habitat.habitatAction(state,id).state;
+  s=travel(s,{x:4,z:-4},.8);s=act(s,'dig');
+  const meadow=rules.SITES.find(p=>p.id==='meadow');
+  s=travel(s,{x:meadow.x,z:meadow.z+2.2},.6);
+  const {get,tick}=await boot({saved:{[KEY]:JSON.stringify(s)}});
+  get('resume').onclick();
+  assert.match(get('place-story').innerHTML,/I cannot plan the usual dam here now\. The nearby bank has been dug lower\./,'the meadow card degrades in words');
+  assert.equal(get('error-state').hidden,true,'no drawing error surfaced');
+  assert.doesNotThrow(()=>{for(let i=0;i<20;i++)tick(50);},'the loop runs on the previously crashing save');
 });

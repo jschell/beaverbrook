@@ -59,7 +59,7 @@ export function siteCard(s,id,dayWork=12){
   }
   const chamber=status.stage===2?' The chamber floor is '+status.chamber.clearance.toFixed(2)+' above the water.':'';
   const floodGuess=status.stage<2?'':' High water on day '+(s.day+flood.peakIn)+' '+(status.chamber.safe?'stays below this chamber.':'would reach this chamber. Raise it first.');
-  const guess=forecast?'A low dam keeps it swimmable now. At low water it goes too shallow. A medium dam holds all cycle. The low dam needs about '+forecast[1].wood+' wood and '+forecast[1].mud+' mud. The medium needs about '+forecast[2].wood+' wood and '+forecast[2].mud+' mud.':'Once dug, this entrance stays deep even at low water.';
+  const guess=siteGuess(forecast);
   return [
    'What I saw: the way in is '+(status.protected?'deep enough to swim':'too shallow to swim')+'. The shelter is '+['not started','a framework','finished'][status.stage]+'.'+(status.dig?' The entrance '+(status.dug?'is dug open.':'can be dug.'):' This bank cannot be dug.')+chamber,
    'My guess: '+guess+floodGuess,
@@ -67,4 +67,17 @@ export function siteCard(s,id,dayWork=12){
    'My options: '+(options.join(' ')||'nothing right now.')+(forecast?' Mud within reach: about '+mudWithinReach(s)+'.':''),
    'What happened: '+(status.occupied?(flood.flooded?'the chamber is wet today. The family waits on the high bank.':'the family lives here now.'):status.stage===2?'the shelter is finished; the family has not moved in.':status.stage===1?'the framework is up.':'nothing is built yet.')
   ];
+}
+// A dug east bank can leave the authored meadow dam unplannable; the forecast then holds null
+// targets and the guess must say so in words rather than dereference them.
+function siteGuess(forecast){
+  if(!forecast)return 'Once dug, this entrance stays deep even at low water.';
+  const low=forecast[1],medium=forecast[2];
+  const parts=[
+   low?'A low dam keeps it swimmable now. At low water it goes too shallow.':'',
+   medium?'A medium dam holds all cycle.':'',
+   low?'The low dam needs about '+low.wood+' wood and '+low.mud+' mud.':'',
+   medium?'The medium needs about '+medium.wood+' wood and '+medium.mud+' mud.':''
+  ].filter(Boolean);
+  return parts.length?parts.join(' '):'I cannot plan the usual dam here now. The nearby bank has been dug lower. A dam of your own may still work.';
 }

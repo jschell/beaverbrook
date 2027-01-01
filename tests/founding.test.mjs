@@ -179,3 +179,25 @@ test('the site card names what was seen, a guess, a wonder, options and what hap
   const home=siteCard(s,'bend');assert.match(home[0],/deep enough to swim/);assert.match(home[3],/Rest here when you are ready\./);assert.match(home[4],/the family lives here now/);
   s.founding.home=null;s.founding.movedDay=null;assert.match(siteCard(s,'bend')[3],/Let the family move in/);
 });
+
+
+test('the meadow card survives a dug east bank and says so in words',async()=>{
+  const {siteCard}=await import('../playtest/founding-rules.mjs');
+  let s=travel(freshHabitat({flexible:true,construction:true}),{x:4,z:-4},.8);
+  s=act(s,'dig');
+  assert.equal(s.channels.east,1,'the east cut is dug once');
+  assert.deepEqual(siteForecast(s,'meadow'),{1:null,2:null},'the authored meadow dam no longer plans: its east endpoint was dug lower');
+  const card=siteCard(s,'meadow');
+  assert.deepEqual(card.map(part=>part.split(':')[0]),['What I saw','My guess','What I still wonder','My options','What happened']);
+  assert.match(card[1],/^My guess: I cannot plan the usual dam here now\. The nearby bank has been dug lower\. A dam of your own may still work\.$/);
+  assert.match(card[3],/Deliver 4 wood here for the framework\./,'the shelter options are unaffected');
+  balance(s);
+  const west=act(travel(freshHabitat({flexible:true,construction:true}),{x:-4,z:-1},.5),'dig');
+  const intact=siteForecast(west,'meadow');
+  assert.ok(intact[1]&&intact[2],'a dug west bank leaves the meadow dam plannable');
+  assert.match(siteCard(west,'meadow')[1],/A low dam keeps it swimmable now\./);
+  assert.doesNotMatch(siteCard(west,'meadow')[1],/I cannot plan/);
+  assert.match(siteCard(s,'bend')[1],/Once dug, this entrance stays deep even at low water\./,'the bend card is unaffected');
+  const reloaded=loadHabitat(JSON.stringify(s));
+  assert.match(siteCard(reloaded,'meadow')[1],/I cannot plan the usual dam here now\./,'the degradation survives a reload');
+});

@@ -23,3 +23,14 @@ test('completed-target survey stays distinct from the last-seen shoreline withou
  assert.equal(JSON.stringify(s),before);assert.equal(JSON.stringify(future),targetBefore);
  const hidden={...s,explored:{}};assert.deepEqual(buildSurvey(hidden,future).contours,[]);assert.deepEqual(buildSurvey(hidden,future).knownShore,[]);assert.deepEqual(buildSurvey(hidden,future).targetShore,[]);
 });
+
+test('the survey renders with a sealed family dam',()=>{
+  const lab=freshDamLab({construction:true}),sealed={...lab,dam:1};
+  const before=buildSurvey(sealed);
+  assert.match(before.summary,/Family dam crest: 0\.40\./);
+  const plan=makeDamPlan(lab,{x:-6,z:-3},{x:6,z:-3},2);
+  const withTarget=buildSurvey(sealed,previewDam(sealed,plan.dam).state);
+  assert.match(withTarget.summary,/Family dam crest: 0\.40\./);
+  const raised={...lab,dam:2};
+  assert.match(buildSurvey(raised).summary,/Family dam crest: 0\.68\./);
+});

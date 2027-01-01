@@ -33,7 +33,7 @@ export function createDamPlanner({getState,setState,notify,onToggle}){
    ctx.strokeStyle=s.placedDam?(p.level?'#704529':'#cc815f'):'#f7f2dc';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo((p.a.x+24)*scale,(p.a.z+24)*scale);ctx.lineTo((p.b.x+24)*scale,(p.b.z+24)*scale);ctx.stroke();
    ctx.fillStyle='#233f32';ctx.font='bold 13px system-ui';ctx.fillText(i+1,((p.a.x+p.b.x)/2+24)*scale,((p.a.z+p.b.z)/2+24)*scale-8);
   }
-  for(const [label,p]of [['A',s.placedDam?.sections[0].a||point('dam-a')],['B',s.placedDam?.sections.at(-1).b||point('dam-b')]]){
+   for(const [label,p]of [['A',s.placedDam?.sections[0]?.a||point('dam-a')],['B',s.placedDam?.sections.at(-1)?.b||point('dam-b')]]){
    ctx.fillStyle='#fff7da';ctx.beginPath();ctx.arc((p.x+24)*scale,(p.z+24)*scale,7,0,Math.PI*2);ctx.fill();ctx.fillStyle='#183e34';ctx.font='bold 14px system-ui';ctx.fillText(label,(p.x+24)*scale-5,(p.z+24)*scale+5);
   }
   if(s.known?.lodge){const x=(LODGE.x+24)*scale,z=(LODGE.z+24)*scale;ctx.fillStyle='#fbf7ea';ctx.beginPath();ctx.arc(x,z,5,0,Math.PI*2);ctx.fill();ctx.font='bold 16px system-ui';ctx.fillStyle='#233f32';ctx.fillText('Lodge',x+8,z-8);}

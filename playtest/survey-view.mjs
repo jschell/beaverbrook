@@ -35,7 +35,7 @@ export function buildSurvey(state,targetState=null){
   const contours=traceContours(known,(x,z)=>groundHeight(x,z,state),Array.from({length:15},(_,i)=>(i-2)*.5));
   const knownShore=traceShoreline(known,seen),targetShore=target?traceShoreline(known,target.wet):[];
   const key=s=>{const v=creekWater(s).wet.get(Math.floor(LODGE_APPROACH.x)+','+Math.floor(LODGE_APPROACH.z));return v===undefined?'dry':v.toFixed(2);};
-  const crest=state.dam?CRESTS[s.dam].toFixed(2):'leaky/open';
+  const crest=state.dam?CRESTS[state.dam].toFixed(2):'leaky/open';
   const memory=sum.stale?` Solid shoreline: water as you last saw it. Remembered cells were seen ${ageRange(sum)}; their water may have changed.`:' Solid shoreline: current water.';
   return{contours,knownShore,targetShore,stale:sum.stale>0,summary:`Contours: 0.50 height steps on explored ground.${memory} Dashed shoreline: completed-target prediction${target?'':' unavailable until a valid span is selected'}. Family dam crest: ${crest}. Water at lodge approach: ${key(state)}${target?' → '+key(targetState)+' at completed target':''}. Heights are game units; no work or supplies are spent by surveying.`};
 }

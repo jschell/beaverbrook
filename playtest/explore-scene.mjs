@@ -212,7 +212,7 @@ export function createExploreScene(container){
  function updateFamily(s,view,dt){
   const home=activeHome(s),dx=home.approach.x-home.x,dz=home.approach.z-home.z,len=Math.hypot(dx,dz),ux=dx/len,uz=dz/len;
   const nearHome=Math.hypot(s.x-home.x,s.z-home.z)<16,visited=shelters.find(e=>e.site.id!==home.id&&Math.hypot(s.x-e.site.x,s.z-e.site.z)<3.2);
-   waterMemory.visible=s.journey?.normalWater!==null&&regimeOfDay(s.day)==='dry'&&Math.hypot(s.x-LODGE.x,s.z-LODGE.z)<18;oldBand.position.y=s.journey?.normalWater??0;
+    waterMemory.visible=!!s.journey&&s.journey.normalWater!==null&&regimeOfDay(s.day)==='dry'&&Math.hypot(s.x-LODGE.x,s.z-LODGE.z)<18;oldBand.position.y=s.journey?.normalWater??0;
   family.visible=s.version===2&&!!s.journey&&(nearHome||!!visited||view.scene?.motion==='follow');
   if(!family.visible)return;
   // An authored scene cue moves the family for its duration; reduced motion skips the motion, never the text.
@@ -260,7 +260,7 @@ export function createExploreScene(container){
  }
  let lastTerrain='',lastTerrainShape='',lastInventory='',lastFallback=0,lastFrame=0;
  function landscape(s){
-  const shape=s.version===2?JSON.stringify([s.channels,s.entrance,s.founding?.sites?.bend.dug||0]):'original',hydrology=creekWater(s),key=shape+'|'+(hydrology?.key||'original');if(key===lastTerrain)return;lastTerrain=key;
+   const shape=s.version===2?JSON.stringify([s.channels,s.entrance,s.founding?.sites?.bend?.dug||0]):'original',hydrology=creekWater(s),key=shape+'|'+(hydrology?.key||'original');if(key===lastTerrain)return;lastTerrain=key;
   const changed=shape!==lastTerrainShape;lastTerrainShape=shape;
   for(const bank of terrainBanks){
    const positions=bank.geometry.getAttribute('position'),colors=bank.geometry.getAttribute('color');

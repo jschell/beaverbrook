@@ -35,3 +35,5 @@ No rule, save or test changed; the count stayed at 126. These commits were brows
 ## Next work
 
 Validate the survey alongside gathering, hauling and nearby building choices, then continue M1 dam collision and route feedback. Broader founding/procedural progression remains on the roadmap. Additional world overlays are not required to use this first survey slice.
+
+> Follow-up 2026-12-31 ([record](LIVE-CRASH-FIXES.md)): the 2026-12-30 stale-map rewrite left `CRESTS[s.dam]` with `s` a free variable, so any sealed family dam (dam ≥ 1) crashed the survey with a ReferenceError; every test caller used dam=0. Restored to `CRESTS[state.dam]`, with sealed-dam survey and planner tests.

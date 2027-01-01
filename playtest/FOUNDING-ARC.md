@@ -51,3 +51,5 @@ Limits: the kit has no dialogue beyond the ask and the hint; it appears at a sur
 While building the [high-water pulse](FLOOD-PULSE.md) the deep bend den moved from (7.5, 11) to (8.5, 11.5) and its dig blend narrowed to 1.4. The wide dig blend had reached the den's own ground and lowered it from 0.95 to 0.30, so the dome floated above the terrain and its chamber floor dropped with it. The approach point is unchanged; the den keeps its bank height and still floods at the peak unless raised. Saves with the bend dug load unchanged.
 
 The dry-cycle hold tests also found that the move cooldown message read `s.movedDay` instead of `s.founding.movedDay` and so always said “NaN days”; fixed in the same change, with a test that the stated wait matches the day a move becomes legal.
+
+> Follow-up 2026-12-31 ([record](LIVE-CRASH-FIXES.md)): live play found the site card crashing after the east/aspen cut is dug — the authored meadow dam then stops planning and the forecast holds null targets, which the card dereferenced, freezing the game. The card now degrades in words; the regression test digs the east cut and asserts the card.
