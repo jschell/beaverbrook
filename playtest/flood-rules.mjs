@@ -28,7 +28,7 @@ export function floodForecast(s){
   const f=floodStatus(s);
   if(f.regime==='flood')return f.step===1?'High water is rising. It peaks tomorrow. Low chambers will be wet.':'High water peaks today. It falls tomorrow. Chambers dry out.';
   if(f.regime!=='dry')return null;
-  if(f.peakIn===2)return 'High water rises tomorrow and peaks the day after. Raise the chamber or move the family.';
+  if(f.peakIn===2)return 'High water rises tomorrow and peaks the day after. '+(f.safe?'This chamber stays dry.':'This chamber would be wet at the peak.');
   return f.peakIn===3?'Low water lasts two more days. High water follows.':null;
 }
 // A short clause for the always-visible goal line while the pulse is near; the panel may be collapsed.
@@ -38,3 +38,4 @@ export function urgentWater(s){
   if(f.regime==='flood')return f.step===1?'High water peaks tomorrow':'High water peaks today';
   return f.peakIn===2?'High water rises tomorrow':null;
 }
+

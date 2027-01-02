@@ -12,3 +12,9 @@ test('lodge section uses actual access state for dry, deepened and low-water app
  const pooled={...freshHabitat(),dam:1};assert.equal(lodgeSection(pooled).protected,true,'retaining pond water remains a valid alternative to digging');
  assert.deepEqual(LODGE_APPROACH,{x:-2.2,z:6});assert.equal(groundHeight(LODGE.x,LODGE.z,s),groundHeight(LODGE.x,LODGE.z),'entrance work leaves chamber bank unchanged');
 });
+
+test('the physical lodge section still describes the lodge after relocation',()=>{
+ const s=freshHabitat({flexible:true,construction:true}),before=lodgeSection(s);
+ s.founding.home='bend';s.founding.sites.bend.stage=2;s.founding.sites.bend.entrance=1;
+ const away=lodgeSection(s);assert.equal(away.depth,before.depth);assert.equal(away.protected,before.protected);
+});

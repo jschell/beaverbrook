@@ -5,7 +5,7 @@ import {SITES,LODGE,groundHeight,creekWater,waterLevel,waterDepth,activeHome} fr
 import {regimeOfDay,floodStep,flowProfile,flowName,nextDryDay,nextNormalDay,peakDay,FLOOD_STEPS} from '../playtest/flow-rules.mjs';
 import {floodStatus,floodForecast,chamberClearance,chamberFloor,SAFE_CLEARANCE,RAISE_WOOD,RAISE_MUD,WET_CHAMBER_EFFORT} from '../playtest/flood-rules.mjs';
 import {siteCard,siteStatus,validFounding,freshFounding,moveIssue} from '../playtest/founding-rules.mjs';
-import {familyOutlook,journeyStatus,journeyHint,journeyFeedback} from '../playtest/journey-rules.mjs';
+import {familyOutlook,journeyStatus,journeyHint,journeyFeedback,transitionFacts} from '../playtest/journey-rules.mjs';
 import {solveBarrierWater} from '../playtest/dam-water.mjs';
 
 const [,BEND]=SITES;
@@ -126,9 +126,9 @@ test('two witnessed strategies keep the family dry through the pulse, and an unp
  assert.equal(familyOutlook(c).mood,'flooded');assert.equal(familyOutlook(c).accessible,true);
  assert.ok(c.food>=2&&c.founding.home==='bend','the family keeps its home and its supper');
  c=rest(c);assert.equal(c.day,9);assert.equal(floodStatus(c).flooded,false);assert.equal(c.effort,0,'recovery needs no work once the water falls');
- assert.match(journeyFeedback({...c,day:8},c,'rest'),/Chambers dry out/);
+ assert.match(journeyFeedback({...c,day:8},c,'rest'),/recover from high water/);
  const rise=rest(through(freshHabitat({flexible:true,construction:true}),6));assert.equal(rise.day,7);assert.match(journeyFeedback({...rise,day:6},rise,'rest'),/rising/,'the rise is announced as it happens');
- const held=rest(through(founded(),6));assert.equal(held.day,7);assert.match(journeyFeedback({...held,day:6},held,'rest'),/Three low-water nights, fed, with a swimmable way home/,'a hold completed on the same morning is announced before the rise');
+ const beforeHeld=through(founded(),6),held=rest(beforeHeld);assert.equal(held.day,7);assert.match(journeyFeedback(beforeHeld,held,'rest'),/Three low-water nights, fed, with a swimmable way home/,'a hold completed on the same morning is announced before the rise');
  assert.notDeepEqual([a.founding.sites.bend.raised,a.founding.movedDay,a.founding.home],[b.founding.sites.bend.raised,b.founding.movedDay,b.founding.home],'the two strategies end in different states');
  assert.notDeepEqual([a.founding.sites.bend.raised,a.effort],[c.founding.sites.bend.raised,c.effort]);
 });
@@ -137,17 +137,17 @@ test('the pulse is announced in plain words before it arrives, and the site card
  const s=through(founded(),5),floor=chamberFloor(s,'bend').toFixed(2);
  assert.match(journeyStatus(s).forecast,/Low water lasts two more days\. High water follows\./,'two days before the rise');
  assert.match(journeyStatus({...s,day:6}).forecast,/High water rises tomorrow and peaks the day after\./);assert.equal(journeyStatus({...s,day:6,journey:{...s.journey,completedDay:null}}).title,'The creek is low');
- assert.match(journeyHint({...s,day:6,food:6}),/Raise the chamber, or move the family/);
+ assert.match(journeyHint({...s,day:6,food:6}),/Raising needs 2 local wood/);
  assert.equal(journeyStatus({...s,day:7}).title,'High water');assert.match(journeyStatus({...s,day:7}).forecast,/peaks tomorrow/);
- assert.match(journeyHint({...s,day:7,food:6}),/peaks tomorrow\. Raise the chamber, or move the family back/);
+ assert.match(journeyHint({...s,day:7,food:6}),/peaks tomorrow/);
  assert.match(journeyStatus({...s,day:8}).forecast,/falls tomorrow\. Chambers dry out/);assert.match(journeyHint({...s,day:8,food:6}),/chamber is wet/);
  assert.doesNotMatch(journeyStatus({...s,day:2}).forecast,/high water/i,'no warning on a normal day');assert.equal(floodForecast({...s,day:2}),null);
  const lodgeDay8={...freshHabitat({flexible:true,construction:true}),day:8,journey:{...freshHabitat({flexible:true}).journey,broughtHome:1}};
- assert.match(journeyHint({...lodgeDay8,food:6}),/lodge chamber stays dry/,'a family at the lodge is told it is safe');
- assert.match(journeyHint({...lodgeDay8,day:6,entrance:1,food:6}),/lodge chamber stays dry/,'a day earlier the lodge family is warned and reassured');
+ assert.match(journeyHint({...lodgeDay8,food:6}),/chamber stays dry/,'a family at the lodge is told it is safe');
+ assert.match(journeyHint({...lodgeDay8,day:6,entrance:1,food:6}),/chamber stays dry/,'a day earlier the lodge family is warned and reassured');
  const card=siteCard(s,'bend');
  assert.ok(card[0].includes('The chamber floor is '+floor+' above the water.'),card[0]);
-  assert.match(card[1],/High water on day 8 would reach this chamber\. Raise it first\./);
+  assert.match(card[1],/High water on day 8 would reach this chamber/);
   assert.match(card[3],/Raise the chamber with 2 wood and 1 mud here\. Deliver them here first\./);
   const ready={...s,founding:{...s.founding,sites:{...s.founding.sites,bend:{...s.founding.sites.bend,wood:2,mud:1}}}};
   assert.match(siteCard(ready,'bend')[3],/Raise the chamber with 2 wood and 1 mud here\. They are delivered and ready\./);assert.equal(siteStatus(ready,'bend').canRaise,true);assert.equal(siteStatus(s,'bend').canRaise,false);
@@ -165,4 +165,32 @@ test('a raised chamber is validated with the shelter, and saves from before the 
  assert.ok(loaded,'saves from before the pulse still load');assert.equal(loaded.founding.sites.bend.raised??0,0);
  const fresh=freshFounding();assert.equal(validFounding({...fresh,sites:{...fresh.sites,bend:{dug:0,stage:2,wood:0,mud:0,raised:1}}},s),true);
  assert.equal(RAISE_WOOD,2);assert.equal(RAISE_MUD,1);
+});
+
+
+
+test('pulse history witnesses continuous dry occupancy, survives reload, and rejects late rescue awards',()=>{
+ let start=through(founded(),7);
+ const stand=PATCHES.find(p=>start.patches[p.id].stock>=2);
+ for(let i=0;i<2;i++){start=act(at(start,stand),'prune');start=act(at(start,BEND.approach),'siteDeposit');}
+ start=act({...start,x:-4,z:4.8},'gatherMud');start=act(at(start,BEND.approach),'siteDeposit');
+ let prepared=act(at(start,BEND.approach),'siteRaise');prepared=rest(prepared);
+ prepared=loadHabitat(JSON.stringify(prepared));assert.ok(prepared);
+ const preparedEnd=rest(prepared);assert.equal(transitionFacts(prepared,preparedEnd,'rest').dryThroughHighWater,true);
+ let wet=rest(start);assert.equal(floodStatus(wet).flooded,true);
+ wet=loadHabitat(JSON.stringify(wet));assert.ok(wet);
+ wet=act(at(wet,BEND.approach),'siteRaise');assert.equal(floodStatus(wet).flooded,false);
+ const rescued=rest(wet);assert.equal(transitionFacts(wet,rescued,'rest').dryThroughHighWater,false);assert.doesNotMatch(journeyFeedback(wet,rescued,'rest'),/stayed dry/);
+ let moved=act(at(fed(start,6),{x:LODGE.x,z:4.4}),'moveIn');moved=rest(moved);const movedEnd=rest(moved);
+ assert.equal(transitionFacts(moved,movedEnd,'rest').dryThroughHighWater,false);
+ const old=structuredClone(prepared);delete old.journey.pulseExposure;const legacy=loadHabitat(JSON.stringify(old));assert.ok(legacy);
+ assert.equal(transitionFacts(legacy,rest(legacy),'rest').dryThroughHighWater,false);
+ const bad=structuredClone(prepared);bad.journey.pulseExposure.step=3;assert.equal(loadHabitat(JSON.stringify(bad)),null);
+ assert.equal(transitionFacts(prepared,prepared,'siteRaise').dryThroughHighWater,false);
+});
+
+test('completed dry hold feedback occurs once and never on an unrelated action',()=>{
+ const before=through(founded(),6),held=rest(before);assert.match(journeyFeedback(before,held,'rest'),/Three low-water nights/);
+ const stand=PATCHES.find(p=>held.patches[p.id].stock>0),b=at(held,stand),a=act(b,'browse');
+ assert.doesNotMatch(journeyFeedback(b,a,'browse')||'',/Three low-water nights/);
 });

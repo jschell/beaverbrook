@@ -14,6 +14,7 @@ export const SITES=[
 ];
 export function siteById(id){return SITES.find(p=>p.id===id);}
 export function activeHome(s){const site=s?.founding?.home?siteById(s.founding.home):null;return site||{id:'lodge',name:LODGE.name,x:LODGE.x,z:LODGE.z,approach:LODGE_APPROACH};}
+export const swimmable=depth=>depth>=.32;
 export function homeDepth(s,id){const point=id==='lodge'?LODGE_APPROACH:siteById(id).approach;return waterDepth(point.x,point.z,s);}
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const smooth=n=>{const t=clamp(n,0,1);return t*t*(3-2*t);};
@@ -146,3 +147,4 @@ export function loadExplore(text){
   return s;
  }catch{return null;}
 }
+
