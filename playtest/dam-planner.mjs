@@ -16,7 +16,9 @@ export function createDamPlanner({getState,setState,notify,onToggle}){
    for(let z=-24;z<24;z++)for(let x=-24;x<24;x++){
     const key=x+','+z;if(!s.explored[key])continue;
     const a=level(seen,key),b=level(future,key),h=groundHeight(x+.5,z+.5,s);
-   ctx.fillStyle=b!==undefined&&(a===undefined||b>a+.02)?'#dfbd69':a!==undefined&&(b===undefined||b<a-.02)?'#bb8f6d':a!==undefined?'#5798a4':h>.9?'#9daa7c':'#b1b38a';ctx.fillRect((x+24)*scale,(z+24)*scale,scale+.3,scale+.3);
+   const unknown=seen.get(key)===undefined;
+   ctx.fillStyle=unknown?'#697b78':b!==undefined&&(a===undefined||b>a+.02)?'#dfbd69':a!==undefined&&(b===undefined||b<a-.02)?'#bb8f6d':a!==undefined?'#5798a4':h>.9?'#9daa7c':'#b1b38a';ctx.fillRect((x+24)*scale,(z+24)*scale,scale+.3,scale+.3);
+   if(unknown){ctx.strokeStyle=preview&&b!==undefined?'#b4d6d8':'#a5b1ab';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo((x+24)*scale,(z+25)*scale);ctx.lineTo((x+25)*scale,(z+24)*scale);ctx.stroke();}
   }
   const surveying=el('dam-survey').checked;el('dam-survey-legend').hidden=!surveying;
   if(surveying){

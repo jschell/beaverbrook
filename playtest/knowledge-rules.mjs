@@ -61,10 +61,18 @@ export function seen(s,day,unchanged){
 }
 export const waterSeen=(s,rec)=>seen(s,rec.day,rec.era===(s.knowledge?.era??rec.era));
 export const stockSeen=(s,rec)=>seen(s,rec.day,true);
-export function recalledWater(s,key){
-  const [x,z]=key.split(',').map(Number),level=creekWater(s).wet.get(key)??null;
-  if(isLive(s,x+.5,z+.5)||!s.knowledge)return level;
-  return s.knowledge.water[key]?s.knowledge.water[key][0]:level;
+// undefined is unknown, null is observed dry, a number is observed/remembered water.
+export function waterObservation(s,key){
+  const [x,z]=key.split(',').map(Number);
+  if(isLive(s,x+.5,z+.5))return {kind:'observed',level:creekWater(s).wet.get(key)??null,day:s.day,stale:false};
+  const rec=waterRecord(s,key);
+  return rec?{kind:'remembered',...rec,...waterSeen(s,rec)}:{kind:'unknown',level:undefined,stale:true};
+}
+export function recalledWater(s,key){return waterObservation(s,key).level;}
+// Old or completely damaged observation records cannot attest to current distant water.
+export function migrateKnowledge(s,places=[]){
+ const knowledge=freshKnowledge(),next={...s,knowledge};
+ observe(next,places);for(const key of Object.keys(knowledge.water))if(!s.explored?.[key])delete knowledge.water[key];return knowledge;
 }
 // Whole-map views are memoized per state object: the rules clone state on every move and action,
 // so identity is the revision. Callers must not mutate a state's knowledge or explored fields in
@@ -81,23 +89,23 @@ export function knownWater(s){
 }
 export function knownWet(s){
   let out=wetMemo.get(s);
-  if(!out){out=new Map([...knownWater(s)].filter(([,level])=>level!==null));wetMemo.set(s,out);}
+  if(!out){out=new Map([...knownWater(s)].filter(([,level])=>Number.isFinite(level)));wetMemo.set(s,out);}
   return out;
 }
 export function knowledgeSummary(s){
   let out=summaryMemo.get(s);
   if(out)return out;
-  let live=0,stale=0,staleWet=0,min=Infinity,max=0,wetMin=Infinity,wetMax=0,total=0;
+  let live=0,unknown=0,stale=0,staleWet=0,min=Infinity,max=0,wetMin=Infinity,wetMax=0,total=0;
   for(const [key,flag] of Object.entries(s.explored||{})){
     if(!flag)continue;total++;
     const [x,z]=key.split(',').map(Number);
     if(isLive(s,x+.5,z+.5)){live++;continue;}
-    const rec=waterRecord(s,key);if(!rec)continue;
+    const rec=waterRecord(s,key);if(!rec){unknown++;continue;}
     if(!waterSeen(s,rec).stale)continue;
     const age=ageOf(s,rec.day);stale++;min=Math.min(min,age);max=Math.max(max,age);
     if(rec.level!==null){staleWet++;wetMin=Math.min(wetMin,age);wetMax=Math.max(wetMax,age);}
   }
-  out={total,live,remembered:total-live,stale,staleWet,minAge:stale?min:0,maxAge:max,wetMinAge:staleWet?wetMin:0,wetMaxAge:staleWet?wetMax:0};
+  out={total,live,unknown,remembered:total-live-unknown,stale,staleWet,minAge:stale?min:0,maxAge:max,wetMinAge:staleWet?wetMin:0,wetMaxAge:staleWet?wetMax:0};
   summaryMemo.set(s,out);
   return out;
 }
@@ -106,20 +114,21 @@ export const ageRange=sum=>range(sum.minAge,sum.maxAge);
 export const wetAgeRange=sum=>sum.staleWet?range(sum.wetMinAge,sum.wetMaxAge):null;
 export function mapLegend(s){
   const sum=knowledgeSummary(s),hatched=sum.staleWet?` ${REMEMBERED} Hatched water is remembered: seen ${wetAgeRange(sum)}; it may have changed.`:sum.stale?` ${REMEMBERED} Remembered ground was seen ${ageRange(sum)}; the creek may have changed.`:' Water has not changed since you saw it.';
-  return 'Lighter ground is seen now. Darker ground is remembered.'+hatched+` ${sum.total} ground cells explored.`;
+  return 'Lighter ground is seen now. Darker ground is remembered.'+(sum.unknown?' Striped gray cells have unknown water. '+sum.unknown+' cells lack observations.':'')+(sum.unknown&&!sum.stale?' Known water is shown where observed.':hatched)+` ${sum.total} ground cells explored.`;
 }
-export function baselineNote(s){const sum=knowledgeSummary(s);return sum.stale?` Baseline: water last seen ${ageRange(sum)}.`:'';}
+export function baselineNote(s){const sum=knowledgeSummary(s);return (sum.stale?` Baseline: water last seen ${ageRange(sum)}.`:'')+(sum.unknown?` Baseline unknown for ${sum.unknown} cells. Not included in comparisons.`:'');}
 export function placeKnowledge(s,p){
   if(p.max!==undefined){
+    if((s.lab||Math.hypot(s.x-p.x,s.z-p.z)<=NEAR)&&Number.isFinite(p.stock))return {...FRESH,amount:p.stock,status:`${p.stock} of ${p.max} ${p.unit}`};
     const rec=stockRecord(s,p.id);
     if(!rec)return {unknown:true,stale:true,icon:REMEMBERED,text:'not seen yet',status:'not seen yet'};
     const view=stockSeen(s,rec);
     return {...view,amount:rec.amount,status:`${rec.amount} of ${p.max} ${p.unit}`};
   }
-  const point=p.approach||p,key=cellKey(point.x,point.z),rec=waterRecord(s,key);
-  if(!rec)return {unknown:true,stale:true,icon:REMEMBERED,text:'not seen yet',status:'not seen yet'};
-  const view=waterSeen(s,rec);
-  const level=rec.level,swimmable=level!==null&&level-groundHeight(point.x,point.z,s)>=SWIMMABLE;
+  const point=p.approach||p,key=cellKey(point.x,point.z),rec=waterObservation(s,key);
+  if(rec.kind==='unknown')return {unknown:true,stale:true,icon:REMEMBERED,text:'not seen yet',status:'not seen yet'};
+  const view=rec.kind==='observed'?FRESH:waterSeen(s,rec);
+  const level=rec.level,swimmable=Number.isFinite(level)&&level-groundHeight(point.x,point.z,s)>=SWIMMABLE;
   return {...view,level,swimmable,status:(p.kind==='site'?'way in ':'')+(swimmable?'deep enough to swim':'too shallow to swim')};
 }
 // Arriving on foot at a remembered place refreshes it; when the water or stock differs from the stale memory, say so once.
@@ -135,7 +144,7 @@ export function arrivalNotes(before,after,places){
       continue;
     }
     const what=p.kind==='site'?`The way into the ${p.name}`:`The ${p.name}`;
-    if(was.swimmable&&!now.swimmable)return `${what} is shallower than you remembered. ${p.kind==='site'?'The family cannot swim in yet. Hold more water with a dam.':'It no longer floats a load. Deepen it or hold more water.'}`;
+    if(was.swimmable&&!now.swimmable)return `${what} is shallower than you remembered. ${p.kind==='site'?(p.id==='bend'&&!after.founding?.sites?.bend?.dug?'The family cannot swim in yet. Dig the entrance here.':'The family cannot swim in yet. Hold more water with a dam.'):'It no longer floats a load. Deepen it or hold more water.'}`;
     if(!was.swimmable&&now.swimmable)return `${what} is deeper than you remembered. ${p.kind==='site'?'The family can swim in now.':'It floats a load now.'}`;
   }
   return null;

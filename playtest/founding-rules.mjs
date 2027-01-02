@@ -90,3 +90,12 @@ export function homeSummary(s){
  const home=activeHome(s),local=home.id==='lodge'?{wood:s.wood||0,mud:s.mud||0}:s.founding.sites[home.id];
  return {id:home.id,name:home.name||'Lodge',sharedFood:s.food,foodNights:Math.floor(s.food/2),localWood:local.wood,localMud:local.mud,lodgeWood:s.wood||0,lodgeMud:s.mud||0};
 }
+
+// A short decision card; the five-part survey remains available as expandable evidence.
+export function siteDecisionSummary(s,id,dayWork=12){
+ const p=siteStatus(s,id,dayWork),benefit=id==='meadow'?'The upstream alder is nearby. Check its growth and route.':p.dug?'The dug doorway connects to the creek.':'Dig a doorway without building a new dam.';
+ const cost=p.stage===2?'Shelter finished.':p.stage===1?(p.next.mud?'Still needs '+p.next.mud+' local mud.':'Mud is ready to pack.'):('Still needs '+p.next.wood+' wood and '+Math.max(0,SHELTER_MUD-p.mud)+' mud.');
+ const access=p.protected?'The entrance is swimmable today.':p.dig&&!p.dug?'Dig the doorway; it costs 3 effort.':'The entrance is shallow; check water before moving.';
+ const risk=p.chamber.safe?'The chamber is safe at the next peak.':'Peak water could reach the chamber.';
+ return [benefit,cost,access,risk];
+}

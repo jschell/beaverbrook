@@ -85,14 +85,14 @@ export function discover(state){
  return next;
 }
 export function freshExplore(){return discover({version:1,x:-7,z:3,yaw:0,carrying:false,groveStock:3,dropped:[],stored:0,explored:{},known:{lodge:true},inspected:false,distance:0,walking:0,swimming:0});}
-export function moveExplore(state,input,seconds,obstacles=OBSTACLES){
+export function moveExplore(state,input,seconds,obstacles=OBSTACLES,stepAllowed=null){
  const s=structuredClone(state),dt=clamp(seconds,0,.1);
  const length=Math.hypot(input.x,input.z);
  if(!length||!Number.isFinite(length)||!dt)return s;
  const mode=movementMode(s.x,s.z,s),speed=speedFor(mode,s.carrying);
  const dx=input.x/Math.max(1,length)*speed*dt,dz=input.z/Math.max(1,length)*speed*dt;
  // Axis sliding lets the player move past trunks and banks without getting pinned.
- const legal=(x,z)=>canStand(x,z,obstacles)&&groundHeight(x,z,s)-groundHeight(s.x,s.z,s)<=Math.hypot(x-s.x,z-s.z)*(s.version===2?1.6:.95)+.005;
+ const legal=(x,z)=>canStand(x,z,obstacles)&&(!stepAllowed||stepAllowed({x:s.x,z:s.z},{x,z}))&&groundHeight(x,z,s)-groundHeight(s.x,s.z,s)<=Math.hypot(x-s.x,z-s.z)*(s.version===2?1.6:.95)+.005;
  const old={x:s.x,z:s.z};
  if(legal(s.x+dx,s.z))s.x+=dx;
  if(legal(s.x,s.z+dz))s.z+=dz;

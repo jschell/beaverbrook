@@ -3,12 +3,13 @@ import {MUD_BANKS,enableConstruction,sectionStep,validMaterialSection} from './c
 import {freshExplore,moveExplore,discover,waterDepth,lodgeApproachDepth,swimmable,canStand,OBSTACLES,LODGE,CHANNELS,SITES} from './explore-rules.mjs';
 import {nearestDamSection} from './dam-placement.mjs';
 import {validPlacedDam} from './dam-water.mjs';
+import {trialMoveAllowed} from './dam-crossing-trial.mjs';
 import {initialJourney,advanceJourney,validJourney} from './journey-rules.mjs';
 import {initialStory,validStory,advanceStory} from './story-beats.mjs';
 import {freshFounding,validFounding,siteDeposits,shelterObstacles,homeSummary,moveIssue,SHELTER_WOOD,SHELTER_MUD,SHELTER_WORK} from './founding-rules.mjs';
 import {regimeOfDay} from './flow-rules.mjs';
 import {floodStatus,RAISE_WOOD,RAISE_MUD,RAISE_WORK,WET_CHAMBER_EFFORT} from './flood-rules.mjs';
-import {freshKnowledge,observe,noteChange,initialKnowledge,cleanKnowledge,CHANGING_ACTIONS} from './knowledge-rules.mjs';
+import {freshKnowledge,observe,noteChange,migrateKnowledge,cleanKnowledge,CHANGING_ACTIONS} from './knowledge-rules.mjs';
 export const DAM={id:'dam',name:'Family dam',x:0,z:10};
 export const PATCHES=[
  {id:'willow',name:'Bank willow',x:-7,z:0,max:5,kind:'shrub',description:'Close to home. Prune for a mixed load, or browse for food. Leave stems for faster regrowth.'},
@@ -33,7 +34,7 @@ export function knowledgePlaces(s){
    ...SITES.map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,approach:p.approach,kind:'site'})),
    ...(s.construction?MUD_BANKS.map(p=>({id:p.id,name:p.name,x:p.x,z:p.z,max:p.stock,unit:'mud',stock:s.mudBanks?.[p.id]??0})):[])];
 }
-export function habitatMove(s,input,dt){const next=moveExplore(s,input,dt,obstaclesFor(s));for(const p of [...PATCHES,...CHANNELS,...SITES,...(s.construction?MUD_BANKS:[])])if(Math.hypot(next.x-p.x,next.z-p.z)<5.5)next.known[p.id]=true;observe(next,knowledgePlaces(next));return next;}
+export function habitatMove(s,input,dt,{crossingTrial=false}={}){const sections=crossingTrial?[...(s.placedDam?.sections||[]),...(s.dam?[{a:{x:-9,z:10},b:{x:9,z:10},level:s.dam}]:[])]:null;const next=moveExplore(s,input,dt,obstaclesFor(s),sections?(from,to)=>trialMoveAllowed(from,to,sections):null);for(const p of [...PATCHES,...CHANNELS,...SITES,...(s.construction?MUD_BANKS:[])])if(Math.hypot(next.x-p.x,next.z-p.z)<5.5)next.known[p.id]=true;observe(next,knowledgePlaces(next));return next;}
 export function freshDamLab({construction=false}={}){
  const s=freshHabitat({flexible:true,lab:true});s.x=-5;s.z=-3;s.food=12;s.ledger.foodHarvested=6;
  for(let i=0;i<12;i++)s.loose.push({x:-5+(i%3)*.25,z:-2+Math.floor(i/3)*.15,wood:2,food:0});s.ledger.woodHarvested=24;
@@ -228,7 +229,7 @@ export function loadHabitat(text){
    if(s.story===undefined)s.story=initialStory({legacy:true});
    if(!validStory(s.story))return null;
    s.journey??=initialJourney(s);s.journey.firstNight??=null;s.journey.dryRun??=null;s.journey.holds??={};s.founding??=freshFounding();
-   s.knowledge=cleanKnowledge(s.knowledge,s)||initialKnowledge(s,knowledgePlaces(s));
+   s.knowledge=cleanKnowledge(s.knowledge,s)||migrateKnowledge(s,knowledgePlaces(s));
   s.carrying=!!s.cargo;s.stored=s.wood;s.groveStock=s.patches.aspen.stock;return s;
   }catch{return null;}
  }
