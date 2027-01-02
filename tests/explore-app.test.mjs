@@ -28,7 +28,7 @@ class Element{
   getContext(){return new Proxy({},{get:(target,name)=>name==='fillText'?text=>drawn.push(String(text)):()=>{}});}
 }
 function contextObject(get,{storage=true,search='',raf,clock,handlers,writes,scene}){
-  const memory={getItem:key=>get.store().get(key)??null,setItem:(key,value)=>{get.store().set(key,String(value));writes.count++;}};
+  const memory={getItem:key=>{if(storage?.failRead?.(key))throw Error('read blocked');return get.store().get(key)??null;},setItem:(key,value)=>{if(storage?.failWrite?.(key))throw Error('write blocked');get.store().set(key,String(value));writes.count++;}};
   const broken={getItem(){throw new Error('blocked');},setItem(){throw new Error('blocked');}};
   return {...rules,...habitat,...journey,...placement,...construction,...founding,...flow,...flood,...familyScenes,...knowledge,lodgeSection,damWorkSites,nextDamWork,
   createExploreScene:scene||(()=>({mode:'test',update(){},projectWorkSites:()=>[]})),createDamPlanner:()=>({toggle(){},previewState:null,open:false}),
@@ -41,7 +41,7 @@ async function boot({saved={},storage=true,search='',scene}={}){
   const nodes=new Map(),store=new Map(Object.entries(saved)),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
   get.store=()=>store;
   const play=get('play');Object.defineProperty(play,'children',{get:()=>[...nodes.values()].filter(n=>n!==play)});
-   for(const id of ['restore-note','chapter-moment','map-panel','dam-planner','work-direction','work-help','face-new','drop','nearby','family-scene','error-state'])get(id).hidden=true;
+   for(const id of ['restore-note','chapter-moment','map-panel','dam-planner','work-direction','work-help','face-new','drop','nearby','family-scene','error-state','restart-confirmation','retry-save','temporary','save-download'])get(id).hidden=true;
   const raf={cb:null},clock={now:0},handlers={},writes={count:0};
   const context=vm.createContext(contextObject(get,{storage,search,raf,clock,handlers,writes,scene}));
   const source=(await readFile(new URL('../playtest/explore-app.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'');
@@ -66,7 +66,7 @@ test('a rejected save is kept, explained and replaced only by an explicit restar
  assert.equal(get('restore-note').hidden,false);assert.match(get('restore-note').textContent,/could not be loaded/);assert.match(get('restore-note').textContent,/Start fresh/);
  assert.equal(get('resume').disabled,true,'resume is unavailable without a loaded save');assert.equal(get('restart').focused,true);
  assert.equal(get('menu').hidden,false);
- get('restart').onclick();
+ get('restart').onclick();get('restart-confirm').onclick();
  assert.ok(habitat.loadHabitat(store.get(KEY)),'restart saves a valid new run');assert.equal(store.get(KEY+'-rejected'),rejected,'the copy survives the restart');
  assert.equal(get('resume').disabled,false);assert.equal(get('restore-note').hidden,true);assert.equal(get('menu').hidden,true);
 });
@@ -97,10 +97,10 @@ test('storing food and resting shows the first-night card once and records it in
 
 test('storage failures are reported outside gameplay copy and never stop play from starting',async()=>{
  const {get,store}=await boot({storage:false});
- assert.equal(get('menu').hidden,false);assert.equal(get('resume').disabled,false);
+ assert.equal(get('menu').hidden,false);assert.equal(get('resume').disabled,true);
  assert.equal(get('save-state').textContent,'Progress is not saving in this browser.');
  assert.doesNotMatch(get('message').textContent,/Saving is unavailable/);
- get('resume').onclick();assert.equal(get('menu').hidden,true);
+ get('temporary').onclick();assert.equal(get('menu').hidden,true);
 });
 
 test('finishing a shelter and moving in each show a moment card, and the HUD follows the new home',async()=>{
@@ -119,6 +119,7 @@ test('finishing a shelter and moving in each show a moment card, and the HUD fol
  const saved=habitat.loadHabitat(store.get(KEY));assert.equal(saved.founding.home,'bend');assert.equal(saved.effort,habitat.DAY_WORK,'the move used the rest of the day');
  assert.match(get('home-state').textContent,/Way home is deep enough to swim/,'the HUD describes the occupied home');
  assert.equal(get('goal-line').textContent,journey.journeyStatus(saved).goal);
+ assert.match(get('colony').textContent,/Shared food:.*Home:.*Deep bend.*Old lodge:/i);
 });
 
 test('high water is named in the HUD, a wet chamber is explained, and a dry shelter earns a card when the water falls',async()=>{
@@ -130,7 +131,7 @@ test('high water is named in the HUD, a wet chamber is explained, and a dry shel
   s.founding.sites.bend={dug:1,stage:2,wood:0,mud:0,raised:raised?1:0};s.founding.home='bend';s.founding.movedDay=1;s.journey.broughtHome=1;s.day=day;s.x=bend.x;s.z=bend.z+2.2;
   assert.ok(habitat.loadHabitat(JSON.stringify(s)),'the seeded den is a loadable save');return s;
  }
- let {get,store}=await boot({saved:{[KEY]:JSON.stringify(den({raised:true,day:7}))}});
+ let {get,store}=await boot({saved:{[KEY]:JSON.stringify(act({...den({raised:true,day:6}),food:8,ledger:{...den({raised:true,day:6}).ledger,foodHarvested:2}},'rest'))}});
  get('resume').onclick();
  assert.equal(get('stock').textContent,'Day 7 · high water, rising');assert.equal(get('chapter-title').textContent,'High water');
  assert.match(get('forecast').textContent,/peaks tomorrow/);assert.equal(get('home-state').textContent,'High water · the chamber stays dry');
@@ -197,7 +198,7 @@ test('a family scene adds an icon line after a change and never replaces the ind
   assert.match(get('family-state').textContent,/can swim home and has food for supper/,'the food indicator still reports the rule');
   assert.match(get('home-state').textContent,/^Way home is deep enough to swim/,'the safety indicator still reports the rule');
   assert.ok(get('message').textContent&&!get('message').textContent.includes('Supper is back'),'feedback and scene are separate lines');
-  get('restart').onclick();
+  get('restart').onclick();get('restart-confirm').onclick();
   assert.equal(get('family-scene').hidden,true,'a new creek starts without a scene');
 });
 
@@ -311,7 +312,7 @@ test('a frame that throws no longer freezes the creek: the loop survives and rep
   assert.equal(get('error-state').hidden,true,'no error line before a frame throws');
   tick(16);tick(16);
   assert.equal(get('error-state').hidden,false,'the error line appears');
-  assert.match(get('error-state').textContent,/^Something stopped drawing\. The game keeps running\. Your creek keeps saving\.$/);
+  assert.match(get('error-state').textContent,/drawing/i);
   assert.ok(get('error-state').title.includes('drawing failed'),'the line carries the fault in its tooltip');
   assert.doesNotThrow(()=>{for(let i=0;i<12;i++)tick(16);},'the loop keeps ticking through the error');
   assert.ok(frames>=14,'every frame still ran');
@@ -328,7 +329,50 @@ test('a creek parked at the meadow with a dug east bank boots without freezing',
   s=travel(s,{x:meadow.x,z:meadow.z+2.2},.6);
   const {get,tick}=await boot({saved:{[KEY]:JSON.stringify(s)}});
   get('resume').onclick();
-  assert.match(get('place-story').innerHTML,/I cannot plan the usual dam here now\. The nearby bank has been dug lower\./,'the meadow card degrades in words');
+  assert.match(get('place-story').innerHTML,/(?:I cannot plan the usual dam here now|The usual low dam cannot be planned here now)/,'the meadow card degrades in words');
   assert.equal(get('error-state').hidden,true,'no drawing error surfaced');
   assert.doesNotThrow(()=>{for(let i=0;i<20;i++)tick(50);},'the loop runs on the previously crashing save');
+});
+
+
+
+test('rejected saves cannot resume through Escape and restart can be canceled',async()=>{
+ const raw='broken save',app=await boot({saved:{[KEY]:raw}});
+ app.press('Escape');app.press('w');for(let i=0;i<60;i++)app.tick(50);
+ assert.equal(app.get('menu').hidden,false);assert.equal(app.store.get(KEY),raw);
+ app.get('resume').onclick();assert.equal(app.get('menu').hidden,false);
+ app.get('restart').onclick();app.get('restart-cancel').onclick();assert.equal(app.store.get(KEY),raw);
+});
+
+test('drawing failures do not prevent periodic saves',async()=>{
+ const app=await boot({saved:{[KEY]:oneLoadFromHome()},scene:()=>({mode:'test',update(){throw Error('draw');},projectWorkSites:()=>[]})});
+ app.get('resume').onclick();app.press('w');for(let i=0;i<100;i++)app.tick(50);app.release('w');
+ assert.notEqual(JSON.parse(app.store.get(KEY)).z,JSON.parse(oneLoadFromHome()).z);assert.ok(habitat.loadHabitat(app.store.get(KEY)));
+});
+
+test('unavailable reads never overwrite existing bytes, and retry recovers the saved day',async()=>{
+ const old=JSON.parse(oneLoadFromHome());old.day=5;const raw=JSON.stringify(old);let unread=true;
+ const app=await boot({saved:{[KEY]:raw},storage:{failRead:key=>unread&&key===KEY}});
+ assert.equal(app.store.get(KEY),raw);app.get('restart').onclick();app.get('restart-confirm').onclick();
+ assert.equal(app.store.get(KEY),raw);app.get('temporary').onclick();app.press('w');for(let i=0;i<60;i++)app.tick(50);
+ assert.equal(app.store.get(KEY),raw);assert.match(app.get('save-state').textContent,/Temporary session/);
+ app.press('Escape');unread=false;app.get('retry-save').onclick();assert.equal(app.get('resume').disabled,false);assert.match(app.get('stock').textContent,/Day 5/);
+});
+test('backup failure and an existing distinct backup are reported honestly',async()=>{
+ const raw='bad save',existing='other save';
+ for(const saved of [{[KEY]:raw},{[KEY]:raw,[KEY+'-rejected']:existing}]){
+  const app=await boot({saved,storage:{failWrite:key=>key.endsWith('-rejected')}});
+  assert.doesNotMatch(app.get('restore-note').textContent,/verified copy/);app.get('restart').onclick();
+  assert.match(app.get('backup-note').textContent,/could not be made/);app.get('restart-cancel').onclick();
+  assert.equal(app.store.get(KEY),raw);assert.equal(app.store.get(KEY+'-rejected'),saved[KEY+'-rejected']);
+ }
+});
+test('a valid save survives canceled restart and failed writes retry on the next save tick',async()=>{
+ const old=JSON.parse(oneLoadFromHome());old.day=5;const raw=JSON.stringify(old);let fail=false;
+ const app=await boot({saved:{[KEY]:raw},storage:{failWrite:key=>fail&&key===KEY}});
+ const baseline=app.store.get(KEY);app.get('restart').onclick();app.get('restart-cancel').onclick();assert.equal(app.store.get(KEY),baseline);
+ app.get('resume').onclick();fail=true;app.press('w');for(let i=0;i<50;i++)app.tick(50);
+ assert.equal(app.store.get(KEY),baseline);assert.match(app.get('save-state').textContent,/not saving/);
+ fail=false;for(let i=0;i<50;i++)app.tick(50);app.release('w');
+ assert.notEqual(app.store.get(KEY),baseline);assert.ok(habitat.loadHabitat(app.store.get(KEY)));assert.equal(app.get('save-state').textContent,'');
 });

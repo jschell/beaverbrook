@@ -1,6 +1,6 @@
 # Willow Cove gameplay, story and reliability plan
 
-2027-01-01 · Review of [0fcbe11](https://github.com/jschell/beaverbrook/tree/0fcbe11554a157f5d700a1221f7f3a1068cc3fcb) · Proposal only. All work packets below are open. This supplements the [engagement roadmap](engagement-roadmap.md) and [milestones](../ROADMAP.md). Existing gates, including physical device and fresh-player evidence, remain open. The six December slices are already in the main game.
+2027-01-01 · Review of [0fcbe11](https://github.com/jschell/beaverbrook/tree/0fcbe11554a157f5d700a1221f7f3a1068cc3fcb) · R1–R6 implemented; device and player validation open. G1 onward remains proposed. See [R1–R6 implementation record](../../playtest/RELIABILITY-R1-R6.md). This supplements the [engagement roadmap](engagement-roadmap.md) and [milestones](../ROADMAP.md). Existing gates, including physical device and fresh-player evidence, remain open. The six December slices are already in the main game.
 
 ## Review and direction
 
@@ -14,8 +14,8 @@ Review basis — rules, HUD, input, scenes, placement, knowledge, save validatio
 
 |Wave|Packets in suggested order|Exit evidence|
 |---|---|---|
-|A · protect progress|R1, R2, R3|Failure injection and save round trips|
-|B · make advice trustworthy|R4, R5, R6, G1|Current actions and explanations agree across three homes|
+|A · protect progress|R1, R2, R3 · implemented; validation open|Failure injection and save round trips|
+|B · make advice trustworthy|R4, R5, R6 · implemented; validation open. G1 next.|Current actions and explanations agree across three homes|
 |C · test the opening|V1 baseline, G2, S1, S2|Observe a first journey, record where guidance failed|
 |D · make places matter|G3, G4, G5, S3|Walk two routes and one stay-home path, verify costs and recovery|
 |E · close the chapter|G6, S4, S5|Two weather cycles, recovery and return after reload|

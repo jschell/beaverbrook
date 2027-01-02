@@ -1,7 +1,7 @@
 // Authored family reactions to state changes. Not family AI, autonomy or workers: a fixed table of
 // transitions, each with an icon, a short text and a motion cue. A scene never replaces the safety
 // and food indicators; it only comments on a change the rules already recorded.
-import {familyOutlook} from './journey-rules.mjs';
+import {familyOutlook,transitionFacts} from './journey-rules.mjs';
 import {floodStatus} from './flood-rules.mjs';
 export const SCENE_SECONDS=12;
 export const SCENES={
@@ -14,23 +14,26 @@ export const SCENES={
   supper:{icon:'✦',text:'Food is home. The kit eats, then trots after you for a while.',motion:'follow'},
   wayHome:{icon:'✦',text:'The way home is deep enough to swim. The adult swims a happy loop.',motion:'swim'}
 };
-const storedFood=(before,after,action)=>(action==='store'||action==='siteDeposit')&&(before.cargo?.food||0)>0&&after.food>before.food;
+const storedFood=(before,after,action,facts)=>facts.foodDelivered>0;
 // The first matching row wins, so the order is the priority: relief, the chamber, a move, hunger, supper, the way home.
 export const SCENE_TABLE=[
-  {id:'relief',when:(b,a,action,family)=>storedFood(b,a,action)&&family(b).mood==='hungry'&&family(a).mood!=='hungry'},
-  {id:'wetChamber',when:(b,a)=>floodStatus(a).flooded&&!floodStatus(b).flooded},
-  {id:'dryChamber',when:(b,a)=>floodStatus(b).flooded&&!floodStatus(a).flooded},
-  {id:'newHome',when:(b,a)=>!!a.founding?.home&&b.founding?.home!==a.founding.home},
-  {id:'shortage',when:(b,a)=>!!a.shortage&&!b.shortage},
+  {id:'relief',when:(b,a,action,family,facts)=>storedFood(b,a,action,facts)&&!floodStatus(a).flooded&&family(b).mood==='hungry'&&family(a).mood!=='hungry'},
+  {id:'wetChamber',when:(b,a,action,family,facts)=>facts.becameWet},
+  {id:'dryChamber',when:(b,a,action,family,facts)=>facts.becameDry},
+  {id:'newHome',when:(b,a,action,family,facts)=>facts.movedHome},
+  {id:'shortage',when:(b,a,action,family,facts)=>facts.shortage},
   {id:'worry',when:(b,a)=>b.food>=2&&a.food<2},
-  {id:'supper',when:(b,a,action)=>storedFood(b,a,action)},
+  {id:'supper',when:(b,a,action,family,facts)=>storedFood(b,a,action,facts)&&!floodStatus(a).flooded},
   {id:'wayHome',when:(b,a,action,family)=>!family(b).accessible&&family(a).accessible}
 ];
 export function familyScene(before,after,action){
- for(const row of SCENE_TABLE)if(row.when(before,after,action,familyOutlook))return scene(row.id);
+ if(before===after)return null;
+ const facts=transitionFacts(before,after,action);
+ for(const row of SCENE_TABLE)if(row.when(before,after,action,familyOutlook,facts))return scene(row.id);
  return null;
 }
 export function scene(id){
  const s=SCENES[id];
  return s?{id,icon:s.icon,text:s.text,motion:s.motion,seconds:SCENE_SECONDS}:null;
 }
+

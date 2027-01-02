@@ -78,8 +78,8 @@ test('after the first low-water night the kit asks for room, and the goal follow
  assert.equal(s.journey.completedDay,5);
  assert.match(journeyStatus(s).goal,/Compare the two banks/,'the goal line carries the kit ask');assert.match(journeyHint({...s,food:6}),/kit asks for room/,'the hint asks once the family is fed');
  s=structuredClone(s);s.founding.sites.bend.dug=1;
- assert.match(journeyStatus(s).goal,/Finish the shelter/);assert.match(journeyHint({...s,food:6}),/needs wood, then mud/);
+ assert.match(journeyStatus(s).goal,/Finish the shelter/);assert.match(journeyHint({...s,food:6}),/Deliver 4 wood for the framework/);
  s.founding.sites.bend.stage=2;s.founding.home='bend';s.founding.movedDay=s.day;
- assert.match(journeyStatus(s).goal,/Settle into the new home/);assert.match(journeyHint({...s,food:6}),/Your new home stays safe/);
+ assert.match(journeyStatus(s).goal,/Settle into the new home/);assert.match(journeyHint({...s,food:6}),/Check its entrance and chamber/);
  const early=freshHabitat({flexible:true});assert.doesNotMatch(journeyStatus(early).goal,/kit/,'no founding goal before the first outcome');
 });

@@ -128,7 +128,7 @@ test('a shallow entrance, a tired family or an unfinished shelter blocks a move 
  s.founding.sites.bend.stage=2;assert.match(moveIssue(s,'bend'),/too shallow/,'the bend needs its entrance dug');
  s.founding.sites.bend.dug=1;s.effort=11;assert.match(moveIssue(s,'bend'),/too tired/,'a move needs effort left in the day');
  s.founding.sites.bend.stage=1;assert.match(moveIssue(s,'bend'),/Finish the shelter/);
- assert.match(moveIssue(s,'lodge'),/too shallow|settling/,'moving back to a shallow lodge is blocked too');
+ assert.match(moveIssue(s,'lodge'),/too shallow|settling|already lives here/,'moving back to a shallow lodge is blocked too');
  assert.equal(validFounding(s.founding,s),true);
 });
 
@@ -172,9 +172,9 @@ test('the site card names what was seen, a guess, a wonder, options and what hap
  const meadow=siteCard(s,'meadow');
  assert.deepEqual(meadow.map(p=>p.split(':')[0]),['What I saw','My guess','What I still wonder','My options','What happened'],'five parts in a fixed order');
  assert.match(meadow[0],/too shallow to swim/);assert.match(meadow[0],/cannot be dug/);
- assert.match(meadow[1],/A low dam keeps it swimmable now\. At low water it goes too shallow\./);assert.match(meadow[1],/A medium dam holds all cycle\./);
+ assert.match(meadow[1],/low dam: swimmable today\. At low water: too shallow/);assert.match(meadow[1],/medium dam: swimmable today\. At low water: swimmable/);
  assert.match(meadow[3],/Mud within reach: about 52\./,'the card states mud within reach');
-  const bend=siteCard(s,'bend');assert.match(bend[0],/can be dug/);assert.match(bend[1],/Once dug, this entrance stays deep even at low water\./);assert.match(bend[3],/Dig the entrance here, 3 effort\./);
+  const bend=siteCard(s,'bend');assert.match(bend[0],/can be dug/);assert.match(bend[1],/Once dug, check the entrance at low water/);assert.match(bend[3],/Dig the entrance here, 3 effort\./);
  s.founding.sites.bend.dug=1;s.founding.sites.bend.stage=2;s.founding.home='bend';s.founding.movedDay=s.day;
   const home=siteCard(s,'bend');assert.match(home[0],/deep enough to swim/);assert.match(home[3],/Rest here when you are ready\./);assert.match(home[4],/the family lives here now/);
   s.founding.home=null;s.founding.movedDay=null;assert.match(siteCard(s,'bend')[3],/Let the family move in/);
@@ -189,15 +189,63 @@ test('the meadow card survives a dug east bank and says so in words',async()=>{
   assert.deepEqual(siteForecast(s,'meadow'),{1:null,2:null},'the authored meadow dam no longer plans: its east endpoint was dug lower');
   const card=siteCard(s,'meadow');
   assert.deepEqual(card.map(part=>part.split(':')[0]),['What I saw','My guess','What I still wonder','My options','What happened']);
-  assert.match(card[1],/^My guess: I cannot plan the usual dam here now\. The nearby bank has been dug lower\. A dam of your own may still work\.$/);
+  assert.match(card[1],/usual low dam cannot be planned.*usual medium dam cannot be planned/);
   assert.match(card[3],/Deliver 4 wood here for the framework\./,'the shelter options are unaffected');
   balance(s);
   const west=act(travel(freshHabitat({flexible:true,construction:true}),{x:-4,z:-1},.5),'dig');
   const intact=siteForecast(west,'meadow');
   assert.ok(intact[1]&&intact[2],'a dug west bank leaves the meadow dam plannable');
-  assert.match(siteCard(west,'meadow')[1],/A low dam keeps it swimmable now\./);
+  assert.match(siteCard(west,'meadow')[1],/low dam: swimmable today/);
   assert.doesNotMatch(siteCard(west,'meadow')[1],/I cannot plan/);
-  assert.match(siteCard(s,'bend')[1],/Once dug, this entrance stays deep even at low water\./,'the bend card is unaffected');
+  assert.match(siteCard(s,'bend')[1],/Once dug, check the entrance at low water/,'the bend card is unaffected');
   const reloaded=loadHabitat(JSON.stringify(s));
-  assert.match(siteCard(reloaded,'meadow')[1],/I cannot plan the usual dam here now\./,'the degradation survives a reload');
+  assert.match(siteCard(reloaded,'meadow')[1],/usual low dam cannot be planned/,'the degradation survives a reload');
+});
+
+
+test('meadow preview words follow the predicted depths and peak across the weather cycle',async()=>{
+ const {siteCard}=await import('../playtest/founding-rules.mjs');
+ const base=freshHabitat({flexible:true,construction:true});
+ for(let day=1;day<=16;day++){
+  const s={...base,day},forecast=siteForecast(s,'meadow'),text=siteCard(s,'meadow')[1];
+  for(const [level,label] of [[1,'low'],[2,'medium']]){
+   const p=forecast[level];if(!p)continue;
+   assert.ok(text.includes('A '+label+' dam: '+(p.depth>=.32?'swimmable today':'too shallow today')+'. At low water: '+(p.dryDepth>=.32?'swimmable':'too shallow')));
+   assert.ok(text.includes('At peak water the chamber '+(p.chamber.safe?'would stay dry':'would be wet')));
+  }
+ }
+});
+
+test('finished homes, shared food and local stores remain coherent through a move and return',async()=>{
+ const {journeyStatus,journeyHint}=await import('../playtest/journey-rules.mjs');
+ const {homeSummary}=await import('../playtest/founding-rules.mjs');
+ let s=freshHabitat({flexible:true,construction:true});
+ s=act(at(s,LODGE),'entrance');
+ s=act(beside(rested(s,3),BEND),'siteDig');s=buildShelter(s,BEND,{move:false});
+ s.journey.completedDay=s.day;s.journey.broughtHome=1;
+ assert.match(journeyStatus(s).goal,/Choose a finished shelter/);
+ s=rested(s,2);s=act(beside(s,BEND),'moveIn');
+ assert.equal(homeSummary(s).id,'bend');assert.equal(option(s,'rest').enabled,true);
+ assert.equal(option(at(s,LODGE),'rest'),undefined);
+ s=act(beside(s,BEND),'rest');
+ const stockBefore=s.food,foodGiven=s.journey.foodGiven,brought=s.journey.broughtHome;
+ s=act(at(s,stand(s,1)),'prune');s=act(beside(s,BEND),'siteDeposit');
+ assert.equal(s.food,stockBefore+1);assert.equal(s.journey.foodGiven,foodGiven+1);assert.equal(s.journey.broughtHome,brought+1);assert.equal(homeSummary(s).localWood,1);
+ s=act({...s,x:-4,z:4.8},'gatherMud');s=act(beside(s,BEND),'siteDeposit');assert.equal(s.journey.foodGiven,foodGiven+1);assert.equal(s.journey.broughtHome,brought+1);
+ assert.equal(homeSummary(s).lodgeWood,s.wood);balance(s);
+ while(cycleOfDay(s.day)===cycleOfDay(s.founding.movedDay)){
+   s=fedForReturn(s);s=act(beside(s,BEND),'rest');
+ }
+ s=act(at(s,LODGE),'moveIn');assert.equal(homeSummary(s).id,'lodge');assert.equal(homeSummary(s).sharedFood,s.food);
+ assert.match(journeyStatus(s).goal,/Choose a finished shelter/);assert.doesNotMatch(journeyHint(s),/Finish the shelter/);
+ assert.equal(s.founding.sites.bend.wood,1);balance(s);
+ function fedForReturn(t){while(t.food<4){t=act(at(t,stand(t,1)),'browse');t=act(beside(t,BEND),'siteDeposit');}return t;}
+});
+
+test('an existing dam project is not presented as a second legal dam plan',async()=>{
+ const {siteCard}=await import('../playtest/founding-rules.mjs');
+ const s=explore(freshHabitat({flexible:true,construction:true}));
+ const plan=makeDamPlan(s,MEADOW_DAM.a,MEADOW_DAM.b,1);assert.ok(plan.dam);
+ const placed=commitDam(s,plan.dam).state;
+ assert.deepEqual(siteForecast(placed,'meadow'),{1:null,2:null});assert.match(siteCard(placed,'meadow')[1],/dam project already exists/);
 });
