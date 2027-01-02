@@ -11,6 +11,7 @@ import * as founding from '../playtest/founding-rules.mjs';
 import * as flow from '../playtest/flow-rules.mjs';
 import * as flood from '../playtest/flood-rules.mjs';
 import * as familyScenes from '../playtest/family-scenes.mjs';
+import * as story from '../playtest/story-beats.mjs';
 import * as knowledge from '../playtest/knowledge-rules.mjs';
 import {lodgeSection} from '../playtest/lodge-section.mjs';
 import {damWorkSites,nextDamWork} from '../playtest/dam-work.mjs';
@@ -30,7 +31,7 @@ class Element{
 function contextObject(get,{storage=true,search='',raf,clock,handlers,writes,scene}){
   const memory={getItem:key=>{if(storage?.failRead?.(key))throw Error('read blocked');return get.store().get(key)??null;},setItem:(key,value)=>{if(storage?.failWrite?.(key))throw Error('write blocked');get.store().set(key,String(value));writes.count++;}};
   const broken={getItem(){throw new Error('blocked');},setItem(){throw new Error('blocked');}};
-  return {...rules,...habitat,...journey,...placement,...construction,...founding,...flow,...flood,...familyScenes,...knowledge,lodgeSection,damWorkSites,nextDamWork,
+  return {...rules,...habitat,...journey,...placement,...construction,...founding,...flow,...flood,...familyScenes,...story,...knowledge,lodgeSection,damWorkSites,nextDamWork,
   createExploreScene:scene||(()=>({mode:'test',update(){},projectWorkSites:()=>[]})),createDamPlanner:()=>({toggle(){},previewState:null,open:false}),
   document:{getElementById:get,createElement:()=>new Element('created'),addEventListener(){}},window:{addEventListener:(type,handler)=>{handlers[type]=handler;}},location:{search},URLSearchParams,structuredClone,
   localStorage:storage?memory:broken,matchMedia:()=>({matches:false,addEventListener(){}}),ResizeObserver:class{observe(){}},
@@ -41,15 +42,15 @@ async function boot({saved={},storage=true,search='',scene}={}){
   const nodes=new Map(),store=new Map(Object.entries(saved)),get=id=>{if(!nodes.has(id))nodes.set(id,new Element(id));return nodes.get(id);};
   get.store=()=>store;
   const play=get('play');Object.defineProperty(play,'children',{get:()=>[...nodes.values()].filter(n=>n!==play)});
-   for(const id of ['restore-note','chapter-moment','map-panel','dam-planner','work-direction','work-help','face-new','drop','nearby','family-scene','error-state','restart-confirmation','retry-save','temporary','save-download'])get(id).hidden=true;
+   for(const id of ['restore-note','chapter-moment','map-panel','dam-planner','work-direction','work-help','face-new','drop','nearby','family-scene','error-state','restart-confirmation','retry-save','temporary','save-download','moment-choices','guide-marker','home-choice','show-guide','skip-trip'])get(id).hidden=true;
   const raf={cb:null},clock={now:0},handlers={},writes={count:0};
   const context=vm.createContext(contextObject(get,{storage,search,raf,clock,handlers,writes,scene}));
   const source=(await readFile(new URL('../playtest/explore-app.mjs',import.meta.url),'utf8')).replace(/\r\n/g,'\n').replace(/^import .*;\n/gm,'');
   vm.runInContext(source,context);
   const tick=(ms=50)=>{clock.now+=ms;raf.cb&&raf.cb(clock.now);};
-  const press=key=>handlers.keydown&&handlers.keydown({key,repeat:false,target:{closest:()=>null}});
+  const press=(key,repeat=false)=>{let prevented=false;handlers.keydown?.({key,repeat,preventDefault(){prevented=true;},target:{closest:()=>null}});return prevented;};
   const release=key=>handlers.keyup&&handlers.keyup({key});
-  return {get,store,drawn:()=>drawn,tick,press,release,writes:()=>writes.count};
+  return {get,store,drawn:()=>drawn,tick,press,release,blur:()=>handlers.blur?.(),writes:()=>writes.count};
 }
 const button=(get,label)=>get('local-actions').children.find(b=>b.textContent.startsWith(label));
 function oneLoadFromHome(){
@@ -114,7 +115,7 @@ test('finishing a shelter and moving in each show a moment card, and the HUD fol
  assert.match(get('place-story').innerHTML,/My guess:/,'the site card is shown at the site');
  button(get,'Pack the shelter').onclick();
  assert.equal(get('moment-title').textContent,'A shelter is finished');get('moment-close').onclick();
- assert.match(button(get,'Family moves in').textContent,/Family moves in/);button(get,'Family moves in').onclick();
+ assert.match(button(get,'Family moves in').textContent,/Family moves in/);button(get,'Family moves in').onclick();assert.equal(get('action-confirmation').hidden,false);get('action-confirm').onclick();
  assert.equal(get('moment-title').textContent,'A new home');assert.match(get('moment-detail').textContent,/deep bend/);
  const saved=habitat.loadHabitat(store.get(KEY));assert.equal(saved.founding.home,'bend');assert.equal(saved.effort,habitat.DAY_WORK,'the move used the rest of the day');
  assert.match(get('home-state').textContent,/Way home is deep enough to swim/,'the HUD describes the occupied home');
@@ -199,7 +200,7 @@ test('a family scene adds an icon line after a change and never replaces the ind
   assert.match(get('home-state').textContent,/^Way home is deep enough to swim/,'the safety indicator still reports the rule');
   assert.ok(get('message').textContent&&!get('message').textContent.includes('Supper is back'),'feedback and scene are separate lines');
   get('restart').onclick();get('restart-confirm').onclick();
-  assert.equal(get('family-scene').hidden,true,'a new creek starts without a scene');
+  assert.equal(get('family-scene').dataset.scene,'opening','a new creek shows the one-off adult opening after resume');
 });
 
 test('a wet chamber shows its scene beside the chamber indicator, and the placement lab shows none',async()=>{
@@ -375,4 +376,63 @@ test('a valid save survives canceled restart and failed writes retry on the next
  assert.equal(app.store.get(KEY),baseline);assert.match(app.get('save-state').textContent,/not saving/);
  fail=false;for(let i=0;i<50;i++)app.tick(50);app.release('w');
  assert.notEqual(app.store.get(KEY),baseline);assert.ok(habitat.loadHabitat(app.store.get(KEY)));assert.equal(app.get('save-state').textContent,'');
+});
+
+
+test('consequential nearby work needs confirmation while deliveries remain single press',async()=>{
+ const saved=JSON.parse(oneLoadFromHome());saved.entrance=0;
+ const {get,store}=await boot({saved:{[KEY]:JSON.stringify(saved)}});get('resume').onclick();
+ button(get,'Store load').onclick();assert.equal(habitat.loadHabitat(store.get(KEY)).cargo,null);
+ const before=store.get(KEY);button(get,'Deepen lodge').onclick();
+ assert.equal(get('action-confirmation').hidden,false);assert.equal(store.get(KEY),before);
+ get('action-cancel').onclick();assert.equal(get('action-confirmation').hidden,true);assert.equal(store.get(KEY),before);
+ button(get,'Deepen lodge').onclick();get('action-confirm').onclick();assert.equal(habitat.loadHabitat(store.get(KEY)).entrance,1);
+});
+
+test('fresh trip shows optional cue, food delivery and rest complete it, reload does not replay opening',async()=>{
+ const fresh=await boot(),{get,press,release,tick,store}=fresh;
+ get('resume').onclick();assert.equal(get('family-scene').dataset.scene,'opening');
+ assert.equal(get('show-guide').hidden,false);get('show-guide').onclick();
+ assert.match(get('message').textContent,/leafy branch/);press('w');for(let i=0;i<27;i++)tick();release('w');
+ assert.ok(button(get,'Prune'),'the willow was reached through movement');button(get,'Prune').onclick();
+ assert.match(get('goal-line').textContent,/Bring the food home/);get('show-guide').onclick();
+ press('w');for(let i=0;i<75;i++)tick();release('w');
+ assert.ok(button(get,'Store load'),'home reached carrying the mixed load');button(get,'Store load').onclick();
+ assert.equal(get('family-scene').dataset.scene,'firstFood');assert.match(get('family-scene').textContent,/Kit:/);
+ assert.match(get('goal-line').textContent,/Rest at home/);
+ button(get,'Rest until tomorrow').onclick();
+ let saved=habitat.loadHabitat(store.get(KEY));assert.equal(saved.story.tutorialComplete,true);assert.equal(saved.journey.foodGiven,1);
+ assert.equal(get('skip-trip').hidden,true);assert.ok(saved.story.seen.includes('opening'));assert.ok(saved.story.seen.includes('firstFood'));
+ const resumed=await boot({saved:{[KEY]:store.get(KEY)}});resumed.get('resume').onclick();assert.equal(resumed.get('family-scene').hidden,true);
+});
+
+test('first low-water choice is optional and changes only intent; a reload can change it from Home',async()=>{
+ const s=habitat.freshHabitat({flexible:true,construction:true});s.x=-7;s.z=4.4;s.day=4;s.entrance=1;s.story.tutorialComplete=true;
+ const {get,store}=await boot({saved:{[KEY]:JSON.stringify(s)}});get('resume').onclick();button(get,'Rest until tomorrow').onclick();
+ assert.equal(get('moment-choices').hidden,false);assert.match(get('moment-detail').textContent,/Where should we spend/);
+ const after=habitat.loadHabitat(store.get(KEY));get('moment-close').onclick();assert.equal(get('home-choice').hidden,false);
+ get('intent-food').onclick();let saved=habitat.loadHabitat(store.get(KEY));assert.equal(saved.story.intent,'food');
+ assert.equal(saved.day,after.day);assert.equal(saved.effort,after.effort);assert.deepEqual(saved.ledger,after.ledger);assert.deepEqual(saved.founding,after.founding);
+ assert.match(get('goal-line').textContent,/Look near food/);assert.equal(get('show-guide').hidden,true,'unknown meadow has no exact target');
+ const re=await boot({saved:{[KEY]:store.get(KEY)}});re.get('resume').onclick();re.get('intent-stay').onclick();saved=habitat.loadHabitat(re.store.get(KEY));
+ assert.equal(saved.story.intent,'stay');assert.match(re.get('goal-line').textContent,/Keep this home/);assert.equal(saved.day,after.day);
+});
+
+test('skip is persistent and real story records are validated without replaying older saves',async()=>{
+ const {get,store}=await boot();get('resume').onclick();get('skip-trip').onclick();
+ assert.equal(habitat.loadHabitat(store.get(KEY)).story.tutorialComplete,true);
+ const old=habitat.freshHabitat({flexible:true,construction:true});delete old.story;
+ const migrated=habitat.loadHabitat(JSON.stringify(old));assert.equal(migrated.story.tutorialComplete,true);
+ const re=await boot({saved:{[KEY]:JSON.stringify(old)}});re.get('resume').onclick();assert.equal(re.get('family-scene').hidden,true);
+ assert.equal(habitat.loadHabitat(JSON.stringify({...old,story:{version:1,seen:['invented'],intent:null,tutorialComplete:false}})),null);
+});
+
+test('blur closes action confirmation before pausing and repeat cannot confirm or rest',async()=>{
+ const s=habitat.freshHabitat({flexible:true,construction:true});Object.assign(s,{x:-7,z:4.4});
+ const {get,store,blur,press}=await boot({saved:{[KEY]:JSON.stringify(s)}});get('resume').onclick();
+ const before=store.get(KEY);button(get,'Deepen lodge').onclick();assert.equal(get('action-confirmation').hidden,false);
+ assert.equal(press('Enter',true),true);assert.equal(store.get(KEY),before);
+ blur();assert.equal(get('action-confirmation').hidden,true);assert.equal(get('menu').hidden,false);assert.equal(store.get(KEY),before);
+ get('resume').onclick();assert.equal(press('e',true),true);assert.equal(store.get(KEY),before);
+ button(get,'Rest until tomorrow').onclick();assert.equal(habitat.loadHabitat(store.get(KEY)).day,2);
 });

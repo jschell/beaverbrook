@@ -1,6 +1,6 @@
 # Willow Cove gameplay, story and reliability plan
 
-2027-01-01 · Review of [0fcbe11](https://github.com/jschell/beaverbrook/tree/0fcbe11554a157f5d700a1221f7f3a1068cc3fcb) · R1–R6 implemented; device and player validation open. G1 onward remains proposed. See [R1–R6 implementation record](../../playtest/RELIABILITY-R1-R6.md). This supplements the [engagement roadmap](engagement-roadmap.md) and [milestones](../ROADMAP.md). Existing gates, including physical device and fresh-player evidence, remain open. The six December slices are already in the main game.
+2027-01-01 · Review of [0fcbe11](https://github.com/jschell/beaverbrook/tree/0fcbe11554a157f5d700a1221f7f3a1068cc3fcb) · R1–R6 implemented; device and player validation open. G1, G2, S1 and S2 implemented; V1 protocol and scripted baseline ready, participant evidence open. G3 onward remains proposed. See [opening implementation record](../../playtest/OPENING-G1-G2-S1-S2.md). See [R1–R6 implementation record](../../playtest/RELIABILITY-R1-R6.md). This supplements the [engagement roadmap](engagement-roadmap.md) and [milestones](../ROADMAP.md). Existing gates, including physical device and fresh-player evidence, remain open. The six December slices are already in the main game.
 
 ## Review and direction
 
@@ -15,9 +15,9 @@ Review basis — rules, HUD, input, scenes, placement, knowledge, save validatio
 |Wave|Packets in suggested order|Exit evidence|
 |---|---|---|
 |A · protect progress|R1, R2, R3 · implemented; validation open|Failure injection and save round trips|
-|B · make advice trustworthy|R4, R5, R6 · implemented; validation open. G1 next.|Current actions and explanations agree across three homes|
-|C · test the opening|V1 baseline, G2, S1, S2|Observe a first journey, record where guidance failed|
-|D · make places matter|G3, G4, G5, S3|Walk two routes and one stay-home path, verify costs and recovery|
+|B · make advice trustworthy|R4, R5, R6, G1 · implemented; validation open.|Current actions and explanations agree across three homes|
+|C · test the opening|V1 scripted baseline and protocol; G2, S1, S2 implemented; player validation open|Observe a first journey, record where guidance failed|
+|D · make places matter|G3, G4, G5, S3 · next|Walk two routes and one stay-home path, verify costs and recovery|
 |E · close the chapter|G6, S4, S5|Two weather cycles, recovery and return after reload|
 |F · evaluate|P1, V1 repeat, V2|Device traces and player decisions determine further investment|
 
@@ -185,6 +185,12 @@ For each packet append a row below. Use proposed, in progress, implemented, vali
 
 |ID|Status|Commit / PR|Automated evidence|Browser / player evidence|Remaining risk and next step|
 |---|---|---|---|---|---|
-|Review|Proposed|0fcbe11 baseline|32 targeted tests plus temporary probes|None in this review|Begin R1|
+|Review|Proposed|0fcbe11 baseline|32 targeted tests plus temporary probes|None in this review|Historical baseline|
+|R1–R6|Implemented / validation open|[#31](https://github.com/jschell/beaverbrook/pull/31)|212 tests and build|Browser unavailable; player open|See reliability record|
+|G1|Implemented / validation open|Phase 1|Action descriptors and VM confirmation/input tests|Untested|Physical controls and accessibility|
+|V1 baseline|Scripted baseline and protocol; validation open|4638020 baseline|Fixed input first-trip replay, CPU baseline|No participants|Run pinned baseline and revised trials|
+|G2|Implemented / validation open|Phase 1|First trip, skip, reload tests|Untested|Fresh-player discovery|
+|S1|Implemented / validation open|Phase 1|Story transition and legacy validation tests|Untested|Comprehension|
+|S2|Implemented / validation open|Phase 1|Intent choice and reload tests|Untested|Observe choices and why|
 
 The current chapter is the boundary. Defer colony management, generative terrain, autonomous family members, new resource sinks, wildlife simulation and major art replacement until players can explain a home choice and recover from a setback. Keep the existing research and expansion issues open.

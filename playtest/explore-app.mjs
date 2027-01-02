@@ -1,13 +1,14 @@
 import {lodgeSection} from './lodge-section.mjs';
 import {MUD_BANKS,enableConstruction,sectionStep} from './construction-rules.mjs';
-import {familyOutlook,familyActivity,journeyStatus,journeyHint,journeyFeedback,transitionFacts} from './journey-rules.mjs';
+import {familyOutlook,familyActivity,journeyStatus,journeyHint,journeyFeedback,transitionFacts,firstTrip,intentGuidance} from './journey-rules.mjs';
 import {damWorkSites,nextDamWork} from './dam-work.mjs';
 import {createDamPlanner} from './dam-planner.mjs';
 import {CRESTS} from './dam-placement.mjs';
 import {createExploreScene} from './explore-scene.mjs';
-import {familyScene} from './family-scenes.mjs';
+import {familyScene,storyFamilyScene} from './family-scenes.mjs';
 import {isLive,knownWater,waterRecord,waterSeen,placeKnowledge,mapLegend,arrivalNotes} from './knowledge-rules.mjs';
-import {BOUNDS,CHANNELS,movementMode,groundHeight,waterDepth,activeHome} from './explore-rules.mjs';
+import {STORY_INTENTS,setStoryIntent,storyBeat,markStorySeen,selectStoryBeat,skipFirstTrip} from './story-beats.mjs';
+import {BOUNDS,CHANNELS,SITES,movementMode,groundHeight,waterDepth,activeHome} from './explore-rules.mjs';
 import {siteStatus,siteCard} from './founding-rules.mjs';
 import {flowName,regimeOfDay} from './flow-rules.mjs';
 import {floodStatus,urgentWater} from './flood-rules.mjs';
@@ -37,7 +38,7 @@ let selectedWork=null,workSites=[],markerButtons=new Map();
 let planning=false,paused=true,mapOpen=false,yaw=0,distance=6.5,lastTime=0,lastSave=0,lastHud=0,mapDirty=true;
 let stick={x:0,y:0},stickPointer=null,lookPointer=null,lookStart=null,lookDirection=0;
 // An authored family scene comments on one rules change; it never replaces the indicators.
-let activeScene=null,sceneUntil=0;
+let activeScene=null,sceneUntil=0,guideTarget=null,guideKey=null;
 // Use actual panel/control heights so browser chrome, wrapping and rotation do
 // not put help underneath the touch controls. User disclosure choices survive resize.
 const compactLayout=matchMedia('(max-width: 950px), (max-height: 720px)');
@@ -70,6 +71,7 @@ let persistedState=null;
 function persist(){if(temporary||slotStatus==='unread'||slotStatus==='rejected')return;if(state===persistedState)return;try{const serialized=JSON.stringify(state);localStorage.setItem(saveKey,serialized);rawSlot=serialized;slotStatus='restored';storage=true;persistedState=state;}catch{storage=false;}el('save-state').textContent=storage?'':'Progress is not saving in this browser.';}
 function message(text,{persistent=false}={}){el('hint-panel').hidden=false;el('message').hidden=false;el('message').textContent=text;messageExpires=!persistent&&!lab&&state.journey.broughtHome?performance.now()+22000:Infinity;}
 function setPause(value){
+  if(value&&pendingAction)closeActionConfirmation();
   if(value&&!paused)pausedAt=performance.now();
   if(!value&&!el('restart-confirmation').hidden)return;
   if(!value&&(slotStatus==='unread'||slotStatus==='rejected')&&!temporary)return;
@@ -81,6 +83,8 @@ function faceWork(kind){const target=nextDamWork(state,kind);if(!target)return;s
 el('face-family').onclick=()=>faceWork('family');el('face-new').onclick=()=>faceWork('new');
 function updateWorkMarkers(){
  el('work-markers').hidden=paused||mapOpen||planning;
+ const guide=guideTarget&&!paused&&!mapOpen&&!planning?scene.projectWorkSites([guideTarget],state)[0]:null;
+ const marker=el('guide-marker');marker.hidden=!guide;if(guide){marker.textContent=guideTarget.name;marker.style.left=guide.screenX+'%';marker.style.top=guide.screenY+'%';}
  const projected=scene.projectWorkSites(workSites,state),ids=new Set(projected.map(p=>p.id));
  for(const [id,button]of markerButtons)if(!ids.has(id)){button.remove();markerButtons.delete(id);}
  const expanded=projected.find(p=>p.id===selectedWork)||projected.find(p=>p.local)||projected.filter(p=>p.needsWork).sort((a,b)=>a.distance-b.distance)[0];
@@ -117,16 +121,72 @@ function drawMap(){
   for(const p of places)if(p.kind!=='site'&&p.kind!=='channel')remembered(p,p.unit==='mud'?'#bd9474':'#e6d6a3');
   for(const p of places)if(p.kind==='channel')remembered(p,'#bde2e0',10,32);
   for(const point of state.loose)if(Math.hypot(point.x-state.x,point.z-state.z)<7)mark(point,'#d9b080','Branch');
+  if(guideTarget)mark(guideTarget,'#ffe69c','Your cue',12,-20);
+  const intentTarget=targetPoint(intentGuidance(state)?.target);if(state.journey.completedDay&&intentTarget&&(!guideTarget||guideTarget.id!==intentTarget.id))mark(intentTarget,'#e9c785','Plan',12,-28);
   mark(state,'#ffffff','You');
   ctx.strokeStyle='#fff';ctx.beginPath();const px=(state.x+BOUNDS)*scale,pz=(state.z+BOUNDS)*scale;ctx.moveTo(px,pz);ctx.lineTo(px+Math.sin(state.yaw)*12,pz-Math.cos(state.yaw)*12);ctx.stroke();
   el('map-legend').textContent=mapLegend(state);
   mapDirty=false;
  }
-let actionSignature='',lodgeSignature='',supplyNoted=false,noteHeld=0;
+let actionSignature='',lodgeSignature='',supplyNoted=false,noteHeld=0,renderedPrimary=null;
+function targetPoint(target){
+ if(!target)return null;
+ if(target.type==='home')return activeHome(state);
+ if(target.type==='site')return state.known[target.id]?SITES.find(p=>p.id===target.id):null;
+ return state.known[target.id]?PATCHES.find(p=>p.id===target.id):null;
+}
+function currentGuide(){
+ if(lab||urgentWater(state)||state.food<2)return null;
+ const trip=firstTrip(state,PATCHES);
+ if(trip&&!state.journey.completedDay)return {...trip,key:trip.step+':'+(trip.target?.id||'')};
+ const intent=state.journey.completedDay?intentGuidance(state):null;
+ return intent?{...intent,text:intent.hint,key:'intent:'+intent.intent+':'+(intent.target?.id||'')}:null;
+}
+function clearGuide(){guideKey=null;guideTarget=null;el('guide-marker').hidden=true;mapDirty=true;}
+function showGuide(){
+ const guidance=currentGuide();if(!guidance)return;
+ const point=targetPoint(guidance.target);
+ clearGuide();message(guidance.text,{persistent:true});
+ if(point){guideTarget=point;guideKey=guidance.key;yaw=Math.atan2(state.x-point.x,state.z-point.z);el('view').focus();}
+ updateHud();
+}
+function updateOptionalGuidance(){
+ const guide=currentGuide(),point=targetPoint(guide?.target);
+ if(guideKey&&(!guide||guide.key!==guideKey||!point||Math.hypot(state.x-point.x,state.z-point.z)<2.3))clearGuide();
+ el('show-guide').hidden=!point;el('skip-trip').hidden=lab||!!state.story?.tutorialComplete||!!state.journey.completedDay;
+ const choices=!lab&&!!state.journey.completedDay;
+ el('home-choice').hidden=!choices;
+ const intent=state.story?.intent;
+ el('intent-note').textContent=choices?(intentGuidance(state)?.hint||'Choose a home direction when you are ready.'):'';
+ for(const id of STORY_INTENTS)for(const prefix of ['intent-','moment-'])el(prefix+id).setAttribute('aria-pressed',String(intent===id));
+}
+function chooseIntent(intent){
+ if(lab||paused||pendingAction||!state.journey.completedDay)return;
+ const story=setStoryIntent(state.story,intent);if(!story)return;
+ state={...state,story};clearGuide();persist();el('moment-choices').hidden=true;el('chapter-moment').hidden=true;
+ message(journeyHint(state),{persistent:true});updateHud();el('view').focus();
+}
+function displayScene(found){
+ if(!found)return;
+ activeScene=found;sceneUntil=performance.now()+found.seconds*1000;el('family-scene').textContent=found.icon+' '+found.text;el('family-scene').dataset.scene=found.id;el('family-scene').hidden=false;
+}
+function presentStory(beat){
+ const story=markStorySeen(state.story,beat.id);if(!story)return;
+ displayScene(storyFamilyScene(beat));state={...state,story};persist();
+}
+function openingBeat(){
+ if(!paused&&!lab&&state.day===1&&!state.history.length&&!state.story.seen.includes('opening')&&!urgentWater(state)&&state.food>=2)presentStory(storyBeat('opening'));
+}
+function showFirstDry(before){
+ const home=activeHome(before),how=home.id==='bend'&&before.founding.sites.bend.dug?'The dug doorway let the family swim home.':home.id==='lodge'&&before.entrance?'The deeper doorway let the family swim home.':'The family swam home through low water.';
+ celebrate('A home through low water',how+' Food is left for tomorrow. Adult: Where should we spend the next dry spell?');
+ el('moment-choices').hidden=false;
+}
 function updateHud(){
   const mode=movementMode(state.x,state.z,state),home=homeStatus(state),place=localPlace(state),family=familyOutlook(state),chapter=journeyStatus(state);
   // The pulse telegraph must survive a collapsed home panel, so the goal line carries a short urgent clause.
   const urgent=urgentWater(state),goal=chapter.goal+(urgent?' · '+urgent:'');
+  el('immediate-safety').textContent=urgent||'';el('immediate-safety').hidden=!urgent;
   el('chapter-title').textContent=chapter.title;el('goal-line').textContent=goal;el('chapter-goal').textContent=goal;el('forecast').textContent=chapter.forecast;el('family-state').textContent=family.text+' '+home.foodNights+(home.foodNights===1?' supper stored.':' suppers stored.');el('family-state').dataset.mood=family.mood;
   el('family-activity').textContent=familyActivity(state);
   const sectionKey=JSON.stringify([state.entrance,state.day,state.dam,state.placedDam,state.channels,state.founding?.home]);if(sectionKey!==lodgeSignature){lodgeSignature=sectionKey;const section=lodgeSection(state);el('lodge-section').innerHTML=section.svg;el('lodge-access').textContent=section.text;}
@@ -142,15 +202,16 @@ function updateHud(){
  workSites=damWorkSites(state);const workHere=workSites.find(p=>p.local),target=workSites.find(p=>p.id===selectedWork);
  el('play').classList.toggle('has-work-goal',!!target);el('face-new').hidden=!state.placedDam;el('face-new').textContent=workSites.some(p=>p.id!=='family'&&p.needsWork)?'Find next section':'Inspect new dam';el('work-direction').hidden=!target;el('work-direction').textContent=target?target.name+' · '+Math.ceil(target.distance)+' units away · '+target.prompt:'';
  el('work-help').hidden=!workHere;el('work-help').textContent=workHere?workHere.prompt+' — '+workHere.detail:'';
- const options=habitatOptions(state),primary=primaryHabitatAction(state);
- el('interact').disabled=!primary||paused||mapOpen||planning;el('interact').textContent=primary?primary.label+' · E':workHere?.needsWork?workHere.prompt:options.length?'Choose nearby work':'Explore the creek';
+ updateOptionalGuidance();
+ const options=habitatOptions(state),primary=primaryHabitatAction(state);renderedPrimary=primary;
+ el('interact').disabled=!primary||paused||mapOpen||planning;el('interact').textContent=primary?primary.label+(primary.effort?' · '+primary.effort+' effort':'')+(primary.timeAdvance!=='none'?' · '+primary.timeAdvance:'')+(primary.cargoOutcome==='Cargo remains unchanged.'?'':' · '+primary.cargoOutcome)+' · E':workHere?.needsWork?workHere.prompt:options.length?'Choose nearby work':'Explore the creek';
  el('drop').hidden=!state.cargo;const drop=options.find(a=>a.id==='drop');el('drop').title=drop?.reason||'';el('drop').textContent=drop&&!drop.enabled?'Cannot set down · X':'Set down · X';
  const signature=JSON.stringify([place?.point.id,options]);
  if(signature!==actionSignature){
   actionSignature=signature;el('local-actions').replaceChildren();
   for(const a of options.filter(a=>a.id!=='drop')){
    const button=document.createElement('button');button.textContent=a.label+(a.cost?` · ${a.cost} effort`:'');button.disabled=!a.enabled;button.title=a.reason;
-   button.onclick=()=>interact(a.id);el('local-actions').append(button);
+   button.onclick=()=>interact(a.id,a);el('local-actions').append(button);
   }
  }
  el('nearby').hidden=!place&&!options.some(a=>a.id==='pickup')||mapOpen;
@@ -175,11 +236,22 @@ function updateHud(){
  const reason=options.filter(a=>!a.enabled&&a.reason).map(a=>a.reason);el('place-detail').textContent=detail+(reason.length?' '+[...new Set(reason)].join(' '):'');
  if(mapOpen&&mapDirty)drawMap();
 }
-function celebrate(title,detail){el('chapter-moment').hidden=false;el('moment-title').textContent=title;el('moment-detail').textContent=detail;}
-function interact(action){
- if(paused||mapOpen||planning)return;
- if(action==='interact')action=primaryHabitatAction(state)?.id;
- const before=state;let result;try{result=habitatAction(state,action);}catch(error){stopInput();setPause(true);showError(error,'simulation');return;}state=result.state;mapDirty=true;persist();
+function celebrate(title,detail){el('moment-choices').hidden=true;el('chapter-moment').hidden=false;el('moment-title').textContent=title;el('moment-detail').textContent=detail;}
+let pendingAction=null, actionFocus=null;
+function closeActionConfirmation(){
+ pendingAction=null;el('action-confirmation').hidden=true;for(const child of el('play').children)if(child.id!=='menu')child.inert=false;stopInput();(actionFocus||el('view')).focus();actionFocus=null;
+}
+function interact(action,shown=null,confirmed=false){
+ if(paused||mapOpen||planning||pendingAction&&!confirmed)return;
+ const descriptor=shown||(action==='interact'?renderedPrimary:habitatOptions(state).find(a=>a.id===action));
+ if(!descriptor)return;
+ if(!descriptor.enabled){message(descriptor.reason);return;}
+ action=descriptor.id;
+ if(descriptor.requiresConfirmation&&!confirmed){
+  pendingAction=descriptor;actionFocus=document.activeElement;stopInput();for(const child of el('play').children)if(child.id!=='action-confirmation')child.inert=true;
+  el('action-confirm-title').textContent=descriptor.label;el('action-confirm-detail').textContent=descriptor.effort+' effort · '+(descriptor.timeAdvance==='none'?'No day change':descriptor.timeAdvance)+' · '+descriptor.cargoOutcome;el('action-confirmation').hidden=false;el('action-cancel').focus();return;
+ }
+ const before=state;let result;try{result=habitatAction(state,action,descriptor);}catch(error){stopInput();setPause(true);showError(error,'simulation');return;}state=result.state;mapDirty=true;persist();
  try{const feedback=state===before?null:journeyFeedback(before,state,action);message([result.message,feedback].filter(Boolean).join(' '));
  const facts=transitionFacts(before,state,action);
  const finishedShelter=!lab&&facts.finishedShelter;
@@ -188,16 +260,22 @@ function interact(action){
    else if(finishedShelter)celebrate('A shelter is finished','Packing is done. The family can move in soon. The way in must be deep enough to swim.');
    else if(!lab&&facts.dryThroughHighWater)celebrate('Dry through high water','The water fell. The chamber stayed dry. The family is settled in their own home.');
    else if(!lab&&facts.firstHold)celebrate('A home through the dry spell','Three low-water nights, fed, with a swimmable way home. This home holds through a dry spell. The next one can be held the same way.');
- else if(!lab&&facts.firstDry)celebrate('A home through low water','The family spent a low-water night fed, with food left. Your changes made this home work. Keep this creek, improve a hauling route, or explore for another crossing.');
+ else if(!lab&&facts.firstDry)showFirstDry(before);
  else if(!lab&&facts.firstNight)celebrate('A good first night','The family swam home and ate well. Food is left for tomorrow. Low water is still coming. Keep bringing food, or make the way home deeper.');
-     const found=lab?null:familyScene(before,state,action);if(found){activeScene=found;sceneUntil=performance.now()+found.seconds*1000;el('family-scene').textContent=found.icon+' '+found.text;el('family-scene').dataset.scene=found.id;el('family-scene').hidden=false;}
+     const found=lab?null:familyScene(before,state,action),beat=lab?null:selectStoryBeat(before,state,action);
+     if(beat&&(!found||['supper','wayHome'].includes(found.id))&&!urgentWater(state)&&state.food>=2)presentStory(beat);else displayScene(found);
   updateHud();}catch(error){showError(error);}
 }
-el('nudge').onclick=()=>message(journeyHint(state),{persistent:true});
-el('hint-close').onclick=()=>{el('hint-panel').hidden=true;el('nudge').focus();};
+el('action-cancel').onclick=closeActionConfirmation;
+el('action-confirm').onclick=()=>{const action=pendingAction;if(!action)return;closeActionConfirmation();interact(action.id,action,true);el('view').focus();};
+el('nudge').onclick=()=>message(currentGuide()?.text||journeyHint(state),{persistent:true});
+el('show-guide').onclick=showGuide;
+el('skip-trip').onclick=()=>{const story=skipFirstTrip(state.story);if(!story)return;state={...state,story};clearGuide();persist();message(journeyHint(state));updateHud();};
+for(const id of STORY_INTENTS){el('intent-'+id).onclick=()=>chooseIntent(id);el('moment-'+id).onclick=()=>chooseIntent(id);}
+el('hint-close').onclick=()=>{clearGuide();el('hint-panel').hidden=true;el('nudge').focus();};
 el('face-home').onclick=()=>{const home=activeHome(state);yaw=Math.atan2(state.x-home.x,state.z-home.z);message('The family home is ahead. Approach it to leave supplies or rest.');};
-el('moment-close').onclick=()=>{el('chapter-moment').hidden=true;el('view').focus();};
-el('resume').onclick=()=>setPause(false);
+el('moment-close').onclick=()=>{el('moment-choices').hidden=true;el('chapter-moment').hidden=true;el('view').focus();};
+el('resume').onclick=()=>{setPause(false);openingBeat();};
 function refreshRestore(){
  const locked=slotStatus==='unread'||slotStatus==='rejected';
  el('resume').disabled=locked&&!temporary;el('restore-note').hidden=!restoreNote;el('restore-note').textContent=restoreNote||'';
@@ -216,7 +294,7 @@ el('restart-cancel').onclick=()=>{el('restart-confirmation').hidden=true;el('res
 el('restart-confirm').onclick=()=>{
  // Never replace a slot that could not be read, or one changed by another tab.
  try{if(slotStatus==='unread'||localStorage.getItem(saveKey)!==rawSlot){restoreNote='The saved creek could not be verified. Retry reading before replacing it.';refreshRestore();return;}}catch{slotStatus='unread';restoreNote='The saved creek could not be read. Retry before replacing it.';refreshRestore();return;}
- slotStatus='empty';temporary=false;rawSlot=null;restoreNote=null;el('restart-confirmation').hidden=true;refreshRestore();state=newRun();el('chapter-moment').hidden=true;activeScene=null;el('family-scene').hidden=true;selectedWork=null;yaw=0;distance=6.5;toggleMap(false);setPause(false);mapDirty=true;message(lab?'Pick up the timber beside you, or open Plan dam to experiment.':journeyHint(state));try{updateHud();}catch(error){showError(error);}
+ slotStatus='empty';temporary=false;rawSlot=null;restoreNote=null;el('restart-confirmation').hidden=true;refreshRestore();state=newRun();clearGuide();el('chapter-moment').hidden=true;activeScene=null;el('family-scene').hidden=true;selectedWork=null;yaw=0;distance=6.5;toggleMap(false);setPause(false);openingBeat();mapDirty=true;message(lab?'Pick up the timber beside you, or open Plan dam to experiment.':journeyHint(state));try{updateHud();}catch(error){showError(error);}
 };
 el('pause-button').onclick=()=>setPause(!paused);
 el('map-button').onclick=()=>{if(!paused)toggleMap();};el('close-map').onclick=()=>toggleMap(false);
@@ -224,6 +302,8 @@ el('center-button').onclick=recenter;
 el('interact').onclick=()=>interact('interact');el('drop').onclick=()=>interact('drop');
 window.addEventListener('keydown',event=>{
  const key=event.key.toLowerCase();
+ if(event.repeat){if(['enter',' ','escape','e','x'].includes(key))event.preventDefault();return;}
+ if(pendingAction){if(key==='escape'){event.preventDefault();closeActionConfirmation();}else if(key==='tab'){event.preventDefault();(document.activeElement===el('action-cancel')?el('action-confirm'):el('action-cancel')).focus();}return;}
  if(key==='tab'&&paused){
   const controls=[...el('menu').querySelectorAll('button,a,summary')].filter(control=>!control.disabled&&!control.hidden&&!control.closest('[hidden]')),first=controls[0],last=controls.at(-1);
   if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
@@ -238,7 +318,7 @@ window.addEventListener('keydown',event=>{
  if(key==='b'&&!paused){toggleMap(false);planner.toggle();return;}
  if(key==='m'&&!paused&&!planning){toggleMap();return;}
  if(key==='c'){recenter();return;}
- if(paused||mapOpen||planning)return;
+ if(paused||mapOpen||planning||pendingAction)return;
  if(key==='e'){interact('interact');return;}
  if(key==='x'){interact('drop');return;}
  keys.add(key);
@@ -249,7 +329,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){setPause(t
 const view=el('view');
 view.addEventListener('contextmenu',event=>event.preventDefault());
 view.addEventListener('pointerdown',event=>{
- if(paused||mapOpen||lookPointer!==null)return;
+ if(paused||mapOpen||planning||pendingAction||lookPointer!==null)return;
  lookPointer=event.pointerId;lookStart={x:event.clientX,y:event.clientY};view.setPointerCapture(event.pointerId);
 });
 view.addEventListener('pointermove',event=>{
@@ -258,25 +338,25 @@ view.addEventListener('pointermove',event=>{
 });
 function releaseLook(event){if(event.pointerId===lookPointer){lookPointer=null;lookStart=null;}}
 for(const name of ['pointerup','pointercancel','lostpointercapture'])view.addEventListener(name,releaseLook);
-view.addEventListener('wheel',event=>{if(paused||mapOpen||planning)return;event.preventDefault();distance=Math.max(4.5,Math.min(9,distance+event.deltaY*.007));},{passive:false});
+view.addEventListener('wheel',event=>{if(paused||mapOpen||planning||pendingAction)return;event.preventDefault();distance=Math.max(4.5,Math.min(9,distance+event.deltaY*.007));},{passive:false});
 const joystick=el('stick');
 function moveStick(event){
  const bounds=joystick.getBoundingClientRect(),x=(event.clientX-bounds.left-bounds.width/2)/35,y=(bounds.top+bounds.height/2-event.clientY)/35,length=Math.max(1,Math.hypot(x,y));
  stick={x:x/length,y:y/length};el('stick-knob').style.transform='translate('+stick.x*29+'px,'+(-stick.y*29)+'px)';
 }
-joystick.addEventListener('pointerdown',event=>{if(paused||mapOpen||stickPointer!==null)return;event.preventDefault();stickPointer=event.pointerId;joystick.setPointerCapture(event.pointerId);moveStick(event);});
+joystick.addEventListener('pointerdown',event=>{if(paused||mapOpen||planning||pendingAction||stickPointer!==null)return;event.preventDefault();stickPointer=event.pointerId;joystick.setPointerCapture(event.pointerId);moveStick(event);});
 joystick.addEventListener('pointermove',event=>{if(event.pointerId===stickPointer)moveStick(event);});
 function releaseStick(event){if(event.pointerId===stickPointer){stickPointer=null;stick={x:0,y:0};el('stick-knob').style.transform='';}}
 for(const name of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(name,releaseStick);
 for(const [id,turn] of [['look-left',1],['look-right',-1]]){
- const button=el(id);button.addEventListener('pointerdown',event=>{if(paused||mapOpen||planning)return;lookDirection=turn;button.setPointerCapture(event.pointerId);});
+ const button=el(id);button.addEventListener('pointerdown',event=>{if(paused||mapOpen||planning||pendingAction)return;lookDirection=turn;button.setPointerCapture(event.pointerId);});
  for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,()=>lookDirection=0);
- button.onclick=()=>{if(!paused&&!mapOpen&&!planning)yaw+=turn*.2;};
+ button.onclick=()=>{if(!paused&&!mapOpen&&!planning&&!pendingAction)yaw+=turn*.2;};
 }
 function drawFrame(time){
   const dt=Math.min(.4,Math.max(0,(time-lastTime)/1000));lastTime=time;
   let moving=false;
- if(!paused&&!mapOpen&&!planning){
+ if(!paused&&!mapOpen&&!planning&&!pendingAction){
   yaw+=lookDirection*dt*1.7;
   const x=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+stick.x;
   const forward=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0)+stick.y;
@@ -299,7 +379,7 @@ function drawFrame(time){
    if(activeScene&&performance.now()>sceneUntil){activeScene=null;el('family-scene').hidden=true;}
   }
   if(time-lastSave>2000){persist();lastSave=time;}
-  scene.update(state,{yaw,distance,moving,active:!paused&&!mapOpen&&!planning,previewState:planner.previewState,scene:activeScene},time);updateWorkMarkers();
+  scene.update(state,{yaw,distance,moving,active:!paused&&!mapOpen&&!planning&&!pendingAction,previewState:planner.previewState,scene:activeScene},time);updateWorkMarkers();
   if(time-lastHud>160){updateHud();lastHud=time;}
  }
 // One thrown exception must never freeze the creek: the loop re-registers itself outside the
@@ -320,7 +400,7 @@ function showError(error,kind='drawing'){
  line.title=detail;line.hidden=false;
 }
 if(state.cargo)message(state.cargo.mud?'Your sealing mud is still in tow. Deliver it at a framework and pack it, or store it at home.':'Your load is still in tow. Deliver wood at the dam or bring supplies home.');
-else message(lab?'Pick up the timber beside you, or open Plan dam to experiment.':journeyHint(state));
+else message(lab?'Pick up the timber beside you, or open Plan dam to experiment.':currentGuide()?.text||journeyHint(state));
 if(lab){el('lab-link').href='explore.html';el('lab-link').textContent='Return to the living creek sandbox';el('menu-note').textContent='Placement lab: the terrain is surveyed and 48 wood and 12 sealing mud are in piles beside you. Open Plan dam, choose two bank endpoints and a target crest. Then place stakes. Deliver wood and build the framework. Then deliver mud and pack it. Deep sections need more material. Compare the completed preview with gaps, notches and different heights.';}
 refreshRestore();
 setPause(true);try{updateHud();}catch(error){showError(error);}requestAnimationFrame(frame);

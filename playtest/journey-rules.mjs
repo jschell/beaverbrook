@@ -85,7 +85,8 @@ function foundingText(s){
 }
 export function journeyStatus(s){
   const j=s.journey||initialJourney(s),warning=floodForecast(s);
-  return {complete:!!j.completedDay,title:pulse(s)?'High water':j.completedDay?'A home through low water':dry(s)?'The creek is low':'Low water is coming',forecast:(j.dryRun?'Night '+j.dryRun.nights+' of '+DRY_DAYS.length+' held at this home. ':'')+(warning||(dry(s)?j.normalWater===null?'Low water exposes more bank. Revisit your routes.':'The exposed band shows where the water used to reach.':cycleDay(s.day)===3?'Water will fall after tonight.':'A dry spell is approaching. Rest at home when you are ready.')),goal:j.completedDay?foundingText(s)?.goal||'Keep exploring and choose what to improve next.':'Help the family through a low-water night, with food left for tomorrow.'};
+  const trip=s.story&&!s.story.tutorialComplete&&!j.completedDay?firstTrip(s):null,openingGoal=trip?({clear:'Make room for a leafy load.',home:'Bring the food home.',rest:'Rest at home when ready.',explore:'Find a leafy branch for supper.'}[trip.step]||'Find a leafy branch for supper.'):'Help the family through a low-water night, with food left for tomorrow.';
+  return {complete:!!j.completedDay,title:pulse(s)?'High water':j.completedDay?'A home through low water':dry(s)?'The creek is low':'Low water is coming',forecast:(j.dryRun?'Night '+j.dryRun.nights+' of '+DRY_DAYS.length+' held at this home. ':'')+(warning||(dry(s)?j.normalWater===null?'Low water exposes more bank. Revisit your routes.':'The exposed band shows where the water used to reach.':cycleDay(s.day)===3?'Water will fall after tonight.':'A dry spell is approaching. Rest at home when you are ready.')),goal:j.completedDay?(intentGuidance(s)?.goal||foundingText(s)?.goal||'Keep exploring and choose what to improve next.'):openingGoal};
 }
 function pulseHint(s){
  const f=floodStatus(s),warning=floodForecast(s);
@@ -103,12 +104,14 @@ function routeHint(s){
 }
 export function journeyHint(s){
   const j=s.journey||initialJourney(s),family=familyOutlook(s);
+  const f=floodStatus(s);if(f.flooded||f.peakIn<=2&&pulseHint(s))return pulseHint(s);
   if(s.cargo?.mud)return 'Carry this mud to a dam framework and pack it. Or store it at home. Wood builds. Mud seals.';
   if(s.cargo)return 'Bring this load home to feed the family. Wood can also go straight to a dam. Find home on your map.';
-  if(!j.broughtHome)return 'Try bringing a leafy branch home. The nearby willow gives food and wood. Walk up to it and press E. Then come home.';
+  if(!j.foodGiven&&!s.story?.tutorialComplete)return 'Try bringing a leafy branch home. The nearby willow gives food and wood. Walk up to it and press E. Then come home.';
   if(dry(s)&&!family.accessible)return 'The water fell. The way home is too shallow to swim. '+(s.founding?.home==='meadow'?'Hold more water with a dam. Or wait for higher water.':'Deepen it, or hold more water with a dam. Choose what helps your creek.');
   const warning=pulseHint(s);if(warning)return warning;
   if(s.food<4)return 'Find food and bring it home. The family eats when you rest. Keep some food for tomorrow night.';
+  if(j.completedDay&&intentGuidance(s))return intentGuidance(s).hint;
   const route=routeHint(s);if(route)return route;
   if(j.completedDay)return foundingText(s)?.hint||'Follow an unfamiliar bank. Try a new route or a new dam. Your home stays here while you explore.';
   if(!j.improvements.length)return 'Try another supply trip. Where does hauling feel hard? A channel, more water or a deeper way home can help.';
@@ -149,4 +152,35 @@ export function transitionFacts(before,after,action){
   becameWet:afterFlood.flooded&&!beforeFlood.flooded,becameDry:beforeFlood.flooded&&!afterFlood.flooded,
   shortage:!!after.shortage&&!before.shortage
  };
+}
+
+// A cue is optional and describes only observations supplied by the caller. Distant stock
+// is remembered, not asserted as current. Coordinates come from authored known places.
+export function firstTrip(s,places=[]){
+ const j=s.journey||initialJourney(s);
+ if(s.story?.tutorialComplete)return null;
+ if(s.cargo&&!s.cargo.food)return {step:'clear',text:'Your paws are full. Store this load at home or set it down before gathering food.',target:{type:'home',id:activeHome(s).id}};
+ if(s.cargo?.food>0)return {step:'home',text:'Bring this food home for family supper.',target:{type:'home',id:activeHome(s).id}};
+ if(j.foodGiven>0&&s.food>=2)return {step:'rest',text:'Food is home. Rest uses 2 food for family supper.',target:{type:'home',id:activeHome(s).id}};
+ if(s.effort>=12)return {step:'rest',text:'You are tired. Rest at home to recover; supper uses 2 food.',target:{type:'home',id:activeHome(s).id}};
+ const candidates=places.filter(p=>s.known?.[p.id]&&['shrub','tree'].includes(p.kind)&&p.max!==undefined).map(p=>{
+  const live=Math.hypot(s.x-p.x,s.z-p.z)<=5.5,rec=s.knowledge?.stock?.[p.id];
+  return {p,live,amount:live?s.patches?.[p.id]?.stock:rec?.[0],day:rec?.[1]};
+ }).filter(p=>p.amount>0).sort((a,b)=>Math.hypot(s.x-a.p.x,s.z-a.p.z)-Math.hypot(s.x-b.p.x,s.z-b.p.z));
+ const found=candidates[0];
+ if(found)return {step:'gather',text:found.live?'The family needs supper. Gather a leafy branch here.':'The family needs supper. This leafy source was stocked when last seen; check it again.',target:{type:'place',id:found.p.id,x:found.p.x,z:found.p.z},remembered:!found.live};
+ return {step:'explore',text:'The family needs supper. Explore a bank for a leafy source.',target:null};
+}
+export function intentGuidance(s){
+ const intent=s.story?.intent,home=activeHome(s).id;
+ if(intent==='stay')return {intent,goal:'Keep this home and its way in usable.',hint:'Check the entrance and shared food before resting.',target:{type:'home',id:home}};
+ if(intent==='food'||intent==='water'){
+  const id=intent==='food'?'meadow':'bend',known=!!s.known?.[id]||home===id,site=s.founding?.sites?.[id];
+  if(home===id)return {intent,goal:'Care for your current home.',hint:'Check its entrance and shared food before resting. You can still explore other banks.',target:{type:'home',id:home}};
+  if(known&&site?.stage===2)return {intent,goal:'Consider the finished shelter or keep your current home.',hint:moveIssue(s,id)||'Visit the finished shelter if you choose to move in.',target:{type:'site',id}};
+  if(known&&site&&(site.stage>0||site.wood||site.mud||site.dug)){const status=siteStatus(s,id);return {intent,goal:'Consider the shelter you started or keep your current home.',hint:site.stage===1?(status.next.mud?'Deliver '+status.next.mud+' mud to pack the shelter.':'Pack the shelter with the delivered mud.'):(status.next.wood?'Deliver '+status.next.wood+' wood for the framework.':'Build the framework with the delivered wood.'),target:{type:'site',id}};}
+  return {intent,goal:intent==='food'?'Look near food before choosing where to live.':'Follow deep water before choosing where to live.',hint:intent==='food'?known?'Visit the meadow bank and compare what you find.':'Follow the bank toward leafy growth. You can stay here.':known?'Visit the deep bend and check the water yourself.':'Follow the creek toward deeper water. You can stay here.',target:known?{type:'site',id}:null};
+ }
+ if(intent==='later')return {intent,goal:'Explore and decide where to live later.',hint:'Your family can stay here while you explore.',target:{type:'home',id:home}};
+ return null;
 }
