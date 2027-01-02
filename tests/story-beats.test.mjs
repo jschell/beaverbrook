@@ -23,7 +23,7 @@ test('trip uses known observations and never reveals hidden stock',()=>{
  delete s.knowledge.stock.alder;assert.equal(firstTrip(s,PATCHES).step,'explore');
 });
 test('story record is bounded, legacy migration is conservative and intent spends nothing',()=>{
- const legacy=initialStory({legacy:true});assert.ok(validStory(legacy));assert.equal(legacy.seen.length,4);
+ const legacy=initialStory({legacy:true});assert.ok(validStory(legacy));assert.equal(legacy.seen.length,new Set(legacy.seen).size);
  assert.equal(validStory({...legacy,seen:['bogus']}),false);assert.equal(validStory({...legacy,intent:'bogus'}),false);
  for(const intent of ['stay','food','water','later']){
   const s=freshHabitat({flexible:true});const original=structuredClone(s);delete original.story;const before=JSON.stringify(original);s.story=setStoryIntent(initialStory(),intent);

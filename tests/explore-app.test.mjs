@@ -15,6 +15,7 @@ import * as story from '../playtest/story-beats.mjs';
 import * as knowledge from '../playtest/knowledge-rules.mjs';
 import {lodgeSection} from '../playtest/lodge-section.mjs';
 import {damWorkSites,nextDamWork} from '../playtest/dam-work.mjs';
+import * as crossing from '../playtest/dam-crossing-trial.mjs';
 
 // Boot the real Creekside entrypoint against a fake document, storage, clock and input.
 // It verifies restore, persistence, HUD wiring and the frame loop; no rendering or layout is tested.
@@ -31,7 +32,7 @@ class Element{
 function contextObject(get,{storage=true,search='',raf,clock,handlers,writes,scene}){
   const memory={getItem:key=>{if(storage?.failRead?.(key))throw Error('read blocked');return get.store().get(key)??null;},setItem:(key,value)=>{if(storage?.failWrite?.(key))throw Error('write blocked');get.store().set(key,String(value));writes.count++;}};
   const broken={getItem(){throw new Error('blocked');},setItem(){throw new Error('blocked');}};
-  return {...rules,...habitat,...journey,...placement,...construction,...founding,...flow,...flood,...familyScenes,...story,...knowledge,lodgeSection,damWorkSites,nextDamWork,
+  return {...rules,...habitat,...journey,...placement,...construction,...founding,...flow,...flood,...familyScenes,...story,...knowledge,...crossing,lodgeSection,damWorkSites,nextDamWork,
   createExploreScene:scene||(()=>({mode:'test',update(){},projectWorkSites:()=>[]})),createDamPlanner:()=>({toggle(){},previewState:null,open:false}),
   document:{getElementById:get,createElement:()=>new Element('created'),addEventListener(){}},window:{addEventListener:(type,handler)=>{handlers[type]=handler;}},location:{search},URLSearchParams,structuredClone,
   localStorage:storage?memory:broken,matchMedia:()=>({matches:false,addEventListener(){}}),ResizeObserver:class{observe(){}},
@@ -112,7 +113,7 @@ test('finishing a shelter and moving in each show a moment card, and the HUD fol
  s.founding.sites.bend.wood=4;s.ledger.woodHarvested+=4;s.founding.sites.bend.stage=1;
  const {get,store}=await boot({saved:{[KEY]:JSON.stringify(s)}});
  get('resume').onclick();assert.equal(get('chapter-moment').hidden,true);
- assert.match(get('place-story').innerHTML,/My guess:/,'the site card is shown at the site');
+ assert.match(get('site-evidence-body').textContent,/My guess:/,'detailed site evidence remains expandable');assert.match(get('place-story').textContent,/Shelter|Still needs|Mud is ready/);
  button(get,'Pack the shelter').onclick();
  assert.equal(get('moment-title').textContent,'A shelter is finished');get('moment-close').onclick();
  assert.match(button(get,'Family moves in').textContent,/Family moves in/);button(get,'Family moves in').onclick();assert.equal(get('action-confirmation').hidden,false);get('action-confirm').onclick();
@@ -151,7 +152,7 @@ test('high water is named in the HUD, a wet chamber is explained, and a dry shel
  ({get,store}=await boot({saved:{[KEY]:JSON.stringify(den({raised:false,day:7}))}}));
  get('resume').onclick();
  assert.equal(button(get,'Raise the chamber').disabled,true,'the chamber waits for its materials');
- assert.match(get('place-story').innerHTML,/Raise the chamber with 2 wood and 1 mud here\./);
+ assert.match(get('site-evidence-body').textContent,/Raise the chamber with 2 wood and 1 mud here\./);
  const ready=den({raised:false,day:7});ready.founding.sites.bend.wood=2;ready.founding.sites.bend.mud=1;ready.ledger.woodHarvested+=2;ready.ledger.mudGathered+=1;ready.mudBanks.near-=1;
  ({get,store}=await boot({saved:{[KEY]:JSON.stringify(ready)}}));
  get('resume').onclick();
@@ -226,7 +227,7 @@ test('the map stamps remembered water and supplies with an icon and words, and f
   assert.equal(get('map-legend').textContent,'Lighter ground is seen now. Darker ground is remembered. Water has not changed since you saw it. '+Object.keys(saved.explored).length+' ground cells explored.');
   assert.ok(drawn().includes('willow')&&drawn().some(t=>/^\d of 5 growth$/.test(t)),'a place seen today shows its stock without a stamp');
   assert.equal(drawn().some(t=>t.includes('○')||t.includes('seen ')),false);
-  ({get,drawn}=await boot({saved:{[KEY]:JSON.stringify({...saved,day:2})}}));
+  ({get,drawn}=await boot({saved:{[KEY]:JSON.stringify({...saved,day:2,x:-9,z:6})}}));
   get('resume').onclick();get('map-button').onclick();
   assert.match(get('map-legend').textContent,/○ Hatched water is remembered: seen 1 day ago; it may have changed\. \d+ ground cells explored\.$/);
   assert.ok(drawn().includes('willow ○'),'a remembered place carries the icon');
@@ -278,6 +279,7 @@ test('frame() drives movement, the arrival note and the save throttle; nothing s
   const n=s.placedDam.sections.length;for(const p of s.placedDam.sections){p.level=1;p.frame=1;}
   s.ledger.woodUsed+=n;s.ledger.woodHarvested+=n;s.ledger.mudUsed+=n;s.ledger.mudGathered+=n;s.mudBanks.near-=n;
   s.known.meadow=true;s=travel(s,{x:-4.9,z:1},.8);s=travel(s,lodge,.2);
+  s.food+=2;s.ledger.foodHarvested+=2; // enough supper to let the optional arrival note take priority
   for(let i=0;i<3;i++)s=act(s,'rest');
   s={...s,x:-4.9,z:1,yaw:0};
   const {get,tick,press,release,writes,store}=await boot({saved:{[KEY]:JSON.stringify(s)}});
@@ -330,7 +332,7 @@ test('a creek parked at the meadow with a dug east bank boots without freezing',
   s=travel(s,{x:meadow.x,z:meadow.z+2.2},.6);
   const {get,tick}=await boot({saved:{[KEY]:JSON.stringify(s)}});
   get('resume').onclick();
-  assert.match(get('place-story').innerHTML,/(?:I cannot plan the usual dam here now|The usual low dam cannot be planned here now)/,'the meadow card degrades in words');
+  assert.match(get('site-evidence-body').textContent,/(?:I cannot plan the usual dam here now|The usual low dam cannot be planned here now)/,'the meadow card degrades in words');
   assert.equal(get('error-state').hidden,true,'no drawing error surfaced');
   assert.doesNotThrow(()=>{for(let i=0;i<20;i++)tick(50);},'the loop runs on the previously crashing save');
 });
@@ -399,6 +401,7 @@ test('fresh trip shows optional cue, food delivery and rest complete it, reload 
  press('w');for(let i=0;i<75;i++)tick();release('w');
  assert.ok(button(get,'Store load'),'home reached carrying the mixed load');button(get,'Store load').onclick();
  assert.equal(get('family-scene').dataset.scene,'firstFood');assert.match(get('family-scene').textContent,/Kit:/);
+ assert.equal(get('last-trip').hidden,false);assert.match(get('last-trip').textContent,/Last carried trip to the lodge: [1-9]/);
  assert.match(get('goal-line').textContent,/Rest at home/);
  button(get,'Rest until tomorrow').onclick();
  let saved=habitat.loadHabitat(store.get(KEY));assert.equal(saved.story.tutorialComplete,true);assert.equal(saved.journey.foodGiven,1);
@@ -435,4 +438,12 @@ test('blur closes action confirmation before pausing and repeat cannot confirm o
  blur();assert.equal(get('action-confirmation').hidden,true);assert.equal(get('menu').hidden,false);assert.equal(store.get(KEY),before);
  get('resume').onclick();assert.equal(press('e',true),true);assert.equal(store.get(KEY),before);
  button(get,'Rest until tomorrow').onclick();assert.equal(habitat.loadHabitat(store.get(KEY)).day,2);
+});
+
+test('map pin list includes discovered places only and a pin changes no rules or save',async()=>{
+ const {get,store,drawn}=await boot();get('resume').onclick();get('map-button').onclick();
+ const choices=get('map-place-list').children.map(o=>o.value);assert.ok(choices.includes('willow'));assert.ok(!choices.includes('bend'));
+ const before=store.get(KEY);get('map-place-list').value='willow';get('map-place-list').onchange();
+ assert.match(get('map-pin-detail').textContent,/Bank willow/);assert.ok(drawn().includes('Pinned'));assert.equal(store.get(KEY),before);
+ get('map-face-pin').onclick();assert.equal(get('map-panel').hidden,true);assert.equal(store.get(KEY),before);
 });

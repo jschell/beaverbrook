@@ -1,6 +1,6 @@
 # Discussion and implementation backlog
 
-[Creekside gameplay, family story and reliability plan](design/creekside-gameplay-story-plan.md) (2027-01-01) is the follow-up to the six implemented engagement slices. R1–R6 are implemented; see the [implementation record](../playtest/RELIABILITY-R1-R6.md). G1, G2, S1 and S2 are implemented; V1 protocol and scripted baseline are ready. See the [opening record](../playtest/OPENING-G1-G2-S1-S2.md). Start next with G3, then G4, G5 and S3. Device and player validation remain open; no milestone gate is closed.
+[Creekside gameplay, family story and reliability plan](design/creekside-gameplay-story-plan.md) (2027-01-01) is the follow-up to the six implemented engagement slices. R1–R6 are implemented; see the [implementation record](../playtest/RELIABILITY-R1-R6.md). G1, G2, S1 and S2 are implemented; V1 protocol and scripted baseline are ready. See the [opening record](../playtest/OPENING-G1-G2-S1-S2.md). Phase 2 delivered G3 recurring-route evidence and decision feedback, a default-off G4 crossing trial and water-change feedback, G5 knowledge and map changes, and S3 family moments; see the [settlement record](../playtest/SETTLEMENT-G3-G4-G5-S3.md). Start next with G6, S4 and S5 while retaining G3/G4 follow-up gates. Device and player validation remain open; no milestone gate is closed.
 
 Audited 2026-11-11 (America/Los_Angeles), against implementation commit `bad2de50bc8e30d85d82ac60b8e4c6390aa39375`.
 

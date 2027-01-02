@@ -137,7 +137,7 @@ test('arriving names changed growth and stays quiet when nothing changed',()=>{
   assert.equal(arrivalNotes({...alder,knowledge:{...alder.knowledge,stock:{...alder.knowledge.stock,alder:[6,1]}}},s,habitat.knowledgePlaces(s)),'Upstream alder has less growth than you remembered: 6 then, 5 now.');
 });
 
-test('a save without observations is remembered as seen now, damaged observations are dropped, and the lab is live',()=>{
+test('legacy saves retain current sight, damaged observations are dropped, and the lab is live',()=>{
   const legacy=JSON.parse(JSON.stringify(fresh()));delete legacy.knowledge;
   const loaded=habitat.loadHabitat(JSON.stringify(legacy));
   assert.deepEqual(Object.keys(loaded.knowledge.water).sort(),Object.keys(loaded.explored).sort());
@@ -193,7 +193,7 @@ test('the legend states the age of the hatched water it draws, and unknown place
   assert.match(mapLegend(ages),/○ Hatched water is remembered: seen 1 day ago; it may have changed\./);
   assert.doesNotMatch(mapLegend(ages),/seen 7 days ago/,'the hatched sentence never states a dry record\'s age');
   delete ages.knowledge.stock.willow;
-  const unknown=placeKnowledge(ages,place(s,WILLOW));
+  const unknown=placeKnowledge({...ages,x:WILLOW.x+6,z:WILLOW.z},place(s,WILLOW));
   assert.deepEqual([unknown.unknown,unknown.status,unknown.text,unknown.amount],[true,'not seen yet','not seen yet',undefined]);
   assert.equal(arrivalNotes({...ages,x:WILLOW.x+6,z:WILLOW.z},travel({...ages,x:WILLOW.x+6,z:WILLOW.z},WILLOW,2),habitat.knowledgePlaces(ages)),null,'a never-seen place is not compared with a memory');
 });
@@ -237,4 +237,25 @@ test('the planner survey renders with a sealed family dam',()=>{
     planner.toggle(true);
     assert.match(nodes.get('dam-survey-legend').textContent,/Family dam crest: 0\.40\./);
   }finally{globalThis.document=prior;}
+});
+
+test('a missing distant water record stays unknown and never supplies a preview comparison',()=>{
+ let s=fresh();const distant='0,-12';s.explored[distant]=true;
+ assert.ok(rules.creekWater(s).wet.has(distant),'actual water exists but is not observed');
+ assert.equal(K.waterObservation(s,distant).kind,'unknown');assert.equal(knownWater(s).get(distant),undefined);
+ const plan=makeDamPlan({...s,lab:true},{x:-6,z:-3},{x:4,z:-3},1).dam;
+ assert.ok(plan);const preview=previewDam(s,plan);assert.equal(preview.unknownBaseline,1);
+ const noUnknown={...s,explored:{...s.explored}};delete noUnknown.explored[distant];
+ const other=previewDam(noUnknown,plan);assert.deepEqual([preview.newlyWet,preview.deeper,preview.shallower],[other.newlyWet,other.deeper,other.shallower]);
+ assert.match(K.baselineNote(s),/Baseline unknown for 1 cells/);
+ assert.match(buildSurvey(s,preview.state).summary,/Unknown baseline/);
+ assert.equal(K.waterObservation(s,distant).kind,'unknown','opening a preview cannot refresh observation');
+ const legacy=structuredClone(s);delete legacy.knowledge;
+ assert.equal(K.waterObservation(habitat.loadHabitat(JSON.stringify(legacy)),distant).kind,'unknown');
+});
+
+test('a live source with a damaged record can be observed, but a distant source cannot',()=>{
+ const s=fresh(),p=place(s,WILLOW);delete s.knowledge.stock.willow;
+ assert.equal(placeKnowledge(s,p).amount,s.patches.willow.stock);
+ assert.equal(placeKnowledge({...s,x:WILLOW.x+8,z:WILLOW.z},p).unknown,true);
 });
