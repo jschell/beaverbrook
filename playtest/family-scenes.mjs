@@ -37,3 +37,9 @@ export function scene(id){
  return s?{id,icon:s.icon,text:s.text,motion:s.motion,seconds:SCENE_SECONDS}:null;
 }
 
+
+// Optional dialogue uses the same scene presentation without overriding urgent scenes.
+export function storyFamilyScene(beat){
+ if(!beat)return null;
+ return {id:beat.id,icon:'✦',speaker:beat.speaker,text:beat.speaker+': '+beat.text,motion:beat.cue==='swim'?'swim':'wait',seconds:SCENE_SECONDS};
+}

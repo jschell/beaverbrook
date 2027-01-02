@@ -4,6 +4,7 @@ import {freshExplore,moveExplore,discover,waterDepth,lodgeApproachDepth,swimmabl
 import {nearestDamSection} from './dam-placement.mjs';
 import {validPlacedDam} from './dam-water.mjs';
 import {initialJourney,advanceJourney,validJourney} from './journey-rules.mjs';
+import {initialStory,validStory,advanceStory} from './story-beats.mjs';
 import {freshFounding,validFounding,siteDeposits,shelterObstacles,homeSummary,moveIssue,SHELTER_WOOD,SHELTER_MUD,SHELTER_WORK} from './founding-rules.mjs';
 import {regimeOfDay} from './flow-rules.mjs';
 import {floodStatus,RAISE_WOOD,RAISE_MUD,RAISE_WORK,WET_CHAMBER_EFFORT} from './flood-rules.mjs';
@@ -20,7 +21,7 @@ const looseCapacityReason='Ground is full. Pick up, store or deliver a nearby lo
 const fellLoadCount=stock=>Math.ceil(stock*2/2);
 export function freshHabitat({flexible=false,lab=false,construction=false}={}){
   const s={...freshExplore(),version:2,flexible,lab,placedDam:null,day:1,effort:0,food:6,wood:0,dam:0,damWood:0,channels:{west:0,east:0},entrance:0,patches:Object.fromEntries(PATCHES.map(p=>[p.id,{stock:p.max,recovery:0}])),cargo:null,loose:[],ledger:{woodHarvested:0,foodHarvested:0,woodUsed:0,foodEaten:0},nights:0,shortage:false,history:[],founding:freshFounding(),knowledge:freshKnowledge()};
-  s.journey=initialJourney(s);s.known.dam=true;for(const p of [...PATCHES,...CHANNELS])if(Math.hypot(s.x-p.x,s.z-p.z)<5.5)s.known[p.id]=true;
+  s.journey=initialJourney(s);s.story=initialStory({legacy:lab});s.known.dam=true;for(const p of [...PATCHES,...CHANNELS])if(Math.hypot(s.x-p.x,s.z-p.z)<5.5)s.known[p.id]=true;
   const next=construction?enableConstruction(discover(s)):discover(s);observe(next,knowledgePlaces(next));return next;
 }
 export const weather=s=>regimeOfDay(s.day);
@@ -130,11 +131,25 @@ export function habitatOptions(s){
   if(section.level)actions.push(option(s,'customRemove','Remove this section · no refund',1));
  }
  if(s.cargo)actions.push(option(s,'drop','Set down load',0,s.loose.length<MAX_LOOSE,looseCapacityReason));
- return actions;
+ return actions.map(a=>describeHabitatAction(s,a,place,mudBank));
 }
-export function primaryHabitatAction(s){const options=habitatOptions(s),place=localPlace(s),packing=s.construction&&(place?.type==='dam'?s.familyFrame>s.dam:place?.type==='customDam'?s.placedDam.sections[place.index].frame>s.placedDam.sections[place.index].level:false);for(const id of ['customDeposit','siteDeposit','store','deposit','customPack','sitePack','pack','customBuild','siteBuild','build',packing?'pickupMud':'pickup','pickup','pickupMud','gatherMud','prune','browse','dig','entrance','siteDig','takeWood','moveIn','rest']){const action=options.find(a=>a.id===id&&a.enabled);if(action)return action;}}
-export function habitatAction(state,id){
+// A descriptor is a snapshot of the action the player was shown. It is checked again
+// before execution so the same key cannot silently act on a different target.
+function describeHabitatAction(s,a,place,mudBank){
+ const looseIndex=a.id==='pickupMud'?s.loose.findIndex(p=>p.mud&&near(s,p,1.8)):a.id==='pickup'?s.loose.findIndex(p=>near(s,p,1.8)):-1;
+ const target=looseIndex>=0?{type:'loose',index:looseIndex,load:{...s.loose[looseIndex]}}:a.id==='gatherMud'?{type:'mud',id:mudBank?.id}:place?{type:place.type,id:place.point.id,index:place.index??null}:null;
+ const outcomes={store:'All cargo goes into home supplies.',siteDeposit:'Building materials are delivered here; food stays in tow unless this is home.',deposit:'Building materials are delivered here; food stays in tow.',customDeposit:'Building materials are delivered here; food stays in tow.',drop:'Cargo is left on the ground.',prune:'Gain 1 wood and 1 food in tow.',browse:'Gain 2 food in tow.',fell:'Loads are left on the ground.',rest:'No cargo; the family eats 2 food.',moveIn:'Supplies remain where stored; food is shared.'};
+ if(['lower','customLower','customRemove'].includes(a.id))outcomes[a.id]='Water may escape. No construction material refund.';
+ if(['dig','entrance','siteDig'].includes(a.id))outcomes[a.id]='This changes the terrain permanently.';
+ if(a.id==='fell')outcomes[a.id]='Leaves '+fellLoadCount(s.patches[place.point.id].stock)+' piles on the ground. Growth recovers slowly.';
+ if(a.id==='siteDeposit'&&s.founding.home===place?.site?.id)outcomes.siteDeposit='All cargo goes into home supplies.';
+ if(a.id==='rest'&&s.food<2)outcomes.rest='Not enough food for supper. Tomorrow costs 4 extra effort.';
+ return {...a,kind:'habitat',effort:a.id==='moveIn'?DAY_WORK-s.effort:a.cost,timeAdvance:a.id==='rest'?'one day':a.id==='moveIn'?'remaining day':'none',cargoOutcome:outcomes[a.id]||(/^(pickup|take|gatherMud)/.test(a.id)?'A load goes in tow.':'Cargo remains unchanged.'),target,requiresConfirmation:['moveIn','fell','dig','entrance','siteDig','lower','customLower','customRemove'].includes(a.id)};
+}
+export function primaryHabitatAction(s){const options=habitatOptions(s),place=localPlace(s),packing=s.construction&&(place?.type==='dam'?s.familyFrame>s.dam:place?.type==='customDam'?s.placedDam.sections[place.index].frame>s.placedDam.sections[place.index].level:false);for(const id of ['customDeposit','siteDeposit','store','deposit','customPack','sitePack','pack','customBuild','siteBuild','build',packing?'pickupMud':'pickup','pickup','pickupMud','gatherMud','prune','browse','rest','dig','entrance','siteDig','takeWood','moveIn']){const action=options.find(a=>a.id===id&&a.enabled);if(action)return action;}}
+export function habitatAction(state,id,expected){
  const available=habitatOptions(state).find(a=>a.id===id);
+ if(expected && (!available || JSON.stringify(available)!==JSON.stringify(expected)))return {state,message:'That action or target changed. Check the nearby choices and try again.'};
  if(!available?.enabled)return {state,message:available?.reason||'Move closer to a stand, lodge, dam or channel marker.'};
   const s=structuredClone(state),place=localPlace(s);s.effort+=available.cost;if(CHANGING_ACTIONS.includes(id))noteChange(s);
  let message='';
@@ -182,7 +197,7 @@ export function habitatAction(state,id){
   }
   s.carrying=!!s.cargo;s.stored=s.wood;s.groveStock=s.patches.aspen.stock;
   observe(s,knowledgePlaces(s));
-  s.journey=advanceJourney(state,s,id);
+  s.journey=advanceJourney(state,s,id);s.story=advanceStory(state,s,id);
  s.history.push({day:s.day,action:id});if(s.history.length>40)s.history.shift();
  return {state:s,message};
 }
@@ -210,6 +225,8 @@ export function loadHabitat(text){
    }else if((s.cargo?.mud||0)||s.loose.some(p=>p.mud)||s.placedDam?.sections.some(p=>p.mud)||siteDeposits(s,'mud'))return null;
    if(s.founding!==undefined&&!validFounding(s.founding,s))return null;
    if(s.journey!==undefined&&!validJourney(s.journey,s))return null;
+   if(s.story===undefined)s.story=initialStory({legacy:true});
+   if(!validStory(s.story))return null;
    s.journey??=initialJourney(s);s.journey.firstNight??=null;s.journey.dryRun??=null;s.journey.holds??={};s.founding??=freshFounding();
    s.knowledge=cleanKnowledge(s.knowledge,s)||initialKnowledge(s,knowledgePlaces(s));
   s.carrying=!!s.cargo;s.stored=s.wood;s.groveStock=s.patches.aspen.stock;return s;

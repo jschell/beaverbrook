@@ -1,6 +1,6 @@
 # Discussion and implementation backlog
 
-[Creekside gameplay, family story and reliability plan](design/creekside-gameplay-story-plan.md) (2027-01-01) is the follow-up to the six implemented engagement slices. R1–R6 are implemented; see the [implementation record](../playtest/RELIABILITY-R1-R6.md). Start next with G1 (reliable next action). Device and player validation remain open; no milestone gate is closed.
+[Creekside gameplay, family story and reliability plan](design/creekside-gameplay-story-plan.md) (2027-01-01) is the follow-up to the six implemented engagement slices. R1–R6 are implemented; see the [implementation record](../playtest/RELIABILITY-R1-R6.md). G1, G2, S1 and S2 are implemented; V1 protocol and scripted baseline are ready. See the [opening record](../playtest/OPENING-G1-G2-S1-S2.md). Start next with G3, then G4, G5 and S3. Device and player validation remain open; no milestone gate is closed.
 
 Audited 2026-11-11 (America/Los_Angeles), against implementation commit `bad2de50bc8e30d85d82ac60b8e4c6390aa39375`.
 

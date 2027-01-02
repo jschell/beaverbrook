@@ -78,3 +78,11 @@ footer{padding:8px var(--edge);padding-bottom:max(8px,env(safe-area-inset-bottom
 #creek-hud #family-scene{flex:0 0 auto;margin:0;padding:8px 12px;background:#fcf9ebf2;border-left:4px solid #5b7c49;border-radius:8px;font-weight:600;color:#285342;overflow-wrap:anywhere}
 #place-story .card-line{display:block;margin:0 0 6px}
 #place-story .card-line:last-child{margin-bottom:0}
+#action-confirmation{position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:20px;background:#173b3199}#action-confirmation .menu-card{width:min(480px,100%)}#action-confirmation h2{font:26px Georgia}#immediate-safety{position:absolute;top:calc(var(--header-height) + 8px);left:50%;transform:translateX(-50%);max-width:min(440px,90%);margin:0;padding:8px 12px;background:#fff0c7;color:#683c12;border:2px solid #a26322;border-radius:8px;z-index:2;font-weight:700}#interact{max-width:460px}
+#guide-marker{position:absolute;pointer-events:none;z-index:2;background:#f7ecc6;color:#285342;border:2px solid #597648;transform:translate(-50%,-50%);padding:8px 12px;border-radius:8px;font-weight:700}
+.choice-buttons,.guide-actions{display:flex;flex-wrap:wrap;gap:6px}.choice-buttons button,.guide-actions button{min-height:44px;flex:1 1 100px;line-height:1.25;font-size:12px}
+.choice-buttons button[aria-pressed=true]{outline:2px solid #476d43;background:#dcebd1}#home-choice{border:1px solid #b4c5a9;border-radius:8px;margin:8px 0;padding:8px}
+#hint-panel .guide-actions{padding-top:6px}#chapter-moment .choice-buttons{margin-bottom:8px}
+
+/* The collapsed goal already includes the urgent clause; announce it without a second overlay. */
+#immediate-safety{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;transform:none}
