@@ -1,5 +1,7 @@
 # Documentation guide
 
+[Creekside gameplay, family story and reliability plan](design/creekside-gameplay-story-plan.md) (2027-01-01) is the proposed follow-up to the six implemented engagement slices. Start with R1–R3 for save safety, then check forecasts and home guidance. The plan includes implementation packets and separate device and player acceptance criteria. No runtime changes or gate closures are implied.
+
 **Phase:** playable proof of concept. [Willow Cove](../playtest/WILLOW-COVE.md) is the default opening: direct movement, family needs, a low-water night and continued play. Earlier experiments and broader design proposals remain distinct.
 
 ## Current work and discussion status
