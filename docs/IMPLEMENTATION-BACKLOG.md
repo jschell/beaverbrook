@@ -1,5 +1,7 @@
 # Discussion and implementation backlog
 
+[Creekside gameplay, family story and reliability plan](design/creekside-gameplay-story-plan.md) (2027-01-01) is the proposed follow-up to the six implemented engagement slices. Start with R1–R3 for save safety, then check forecasts and home guidance. The plan includes implementation packets and separate device and player acceptance criteria. No runtime changes or gate closures are implied.
+
 Audited 2026-11-11 (America/Los_Angeles), against implementation commit `bad2de50bc8e30d85d82ac60b8e4c6390aa39375`.
 
 This is the current status index. GitHub issues track actionable work; linked design documents retain rationale and alternatives. Earlier documents are historical snapshots unless their named experiment is still being tested. Their phrases “all findings open,” “no implementation” and “recommended first” are not current repository-wide status.
